@@ -3,9 +3,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     APP_NAME: str = "Vow & Vessel Registry API"
-    ENVIRONMENT: str = "development"
-    DATABASE_URL: str = "postgresql+asyncpg://registry_user:registry_password@localhost:5432/wedding_registry"
-    JWT_SECRET_KEY: str = "dev-secret-key-change-in-production-minimum-32-bytes"
+    ENVIRONMENT: str
+    DATABASE_URL: str
+    JWT_SECRET_KEY: str
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30

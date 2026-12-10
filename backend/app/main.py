@@ -18,7 +18,7 @@ app = FastAPI(
 @app.get("/health")
 @app.get("/api/v1/health")
 async def health_check():
-    return {"status": "ok"}
+    return {"status": "ok running"}
 
 
 app.state.limiter = limiter
