@@ -1,0 +1,45 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from slowapi.middleware import SlowAPIMiddleware
+
+from app.config import settings
+from app.exceptions import register_exception_handlers
+from app.limiter import limiter
+from app.routers import auth, gifts, profile, weddings
+
+app = FastAPI(
+    title=settings.APP_NAME,
+    version="1.0.0",
+    docs_url="/api/docs",
+    openapi_url="/api/openapi.json",
+)
+
+
+@app.get("/health")
+@app.get("/api/v1/health")
+async def health_check():
+    return {"status": "ok"}
+
+
+app.state.limiter = limiter
+app.add_middleware(SlowAPIMiddleware)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[settings.FRONTEND_ORIGIN],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+register_exception_handlers(app)
+
+app.include_router(auth.router, prefix="/api/v1")
+app.include_router(profile.router, prefix="/api/v1")
+app.include_router(weddings.router, prefix="/api/v1")
+app.include_router(gifts.router, prefix="/api/v1")
+
+
+@app.get("/api/v1/health")
+async def health_check():
+    return {"status": "ok"}
