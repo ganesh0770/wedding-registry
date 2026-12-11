@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: wedding-registry/backend
+        working-directory: backend
 
     services:
       postgres:
@@ -41,7 +41,7 @@ jobs:
 
       - name: Install deps
         run: |
-          pip install -e .          # or: pip install -r requirements.txt
+          pip install -r requirements.txt
           pip install ruff pytest pytest-asyncio httpx
 
       - name: Lint
@@ -61,7 +61,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: wedding-registry/frontend
+        working-directory: frontend
 
     steps:
       - uses: actions/checkout@v4
@@ -70,7 +70,7 @@ jobs:
         with:
           node-version: "20"
           cache: npm
-          cache-dependency-path: wedding-registry/frontend/package-lock.json
+          cache-dependency-path: frontend/package-lock.json
 
       - name: Install deps
         run: npm ci
