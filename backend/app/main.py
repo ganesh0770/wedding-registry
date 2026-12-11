@@ -21,6 +21,15 @@ async def health_check():
     return {"status": "ok running"}
 
 
+@app.get("/")
+async def root():
+    return {
+        "status": "ok running",
+        "service": settings.APP_NAME,
+        "api_prefix": "/api/v1",
+    }
+
+
 app.state.limiter = limiter
 app.add_middleware(SlowAPIMiddleware)
 
@@ -38,8 +47,3 @@ app.include_router(auth.router, prefix="/api/v1")
 app.include_router(profile.router, prefix="/api/v1")
 app.include_router(weddings.router, prefix="/api/v1")
 app.include_router(gifts.router, prefix="/api/v1")
-
-
-@app.get("/api/v1/health")
-async def health_check():
-    return {"status": "ok"}
