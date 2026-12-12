@@ -42,7 +42,7 @@ jobs:
         with:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
-          # key: ${{ secrets.SERVER_SSH_KEY }}
+          password: ${{ secrets.DEPLOY_PASSWORD }}
           script: |
             cd /srv/wedding-registry
             export IMAGE_TAG=${{ github.sha }}
