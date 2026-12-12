@@ -42,24 +42,15 @@ app.add_middleware(SlowAPIMiddleware)
 # #     allow_headers=["*"],
 # # )
 
-# app.add_middleware(
-#     CORSMiddleware,
-#     allow_origins=[settings.FRONTEND_ORIGIN],  # primary, exact
-#     allow_origin_regex=r"https://wedding-registry-.*\.vercel\.app",  # all deployments/previews
-#     allow_credentials=True,
-#     allow_methods=["*"],
-#     allow_headers=["*"],
-# )
-allowed_origins = [origin.strip().rstrip("/") for origin in settings.FRONTEND_ORIGIN.split(",") if origin.strip()]
-#
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=allowed_origins,
-    allow_origin_regex=r"https://wedding-registry(?:-[a-z0-9-]+)?\.vercel\.app",
+    allow_origins=[settings.FRONTEND_ORIGIN],  # primary, exact
+    allow_origin_regex=r"https://wedding-registry-.*\.vercel\.app",  # all deployments/previews
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 
 register_exception_handlers(app)
 
