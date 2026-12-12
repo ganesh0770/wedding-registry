@@ -1,6 +1,7 @@
 from fastapi import Depends, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.database import get_db
 from app.exceptions import AppError
 from app.models import User, WeddingEvent
@@ -32,7 +33,9 @@ async def get_current_user(
     user: User | None = Depends(get_optional_user),
 ) -> User:
     if not user:
-        raise AppError(status.HTTP_401_UNAUTHORIZED, "UNAUTHORIZED", "Authentication required.")
+        raise AppError(
+            status.HTTP_401_UNAUTHORIZED, "UNAUTHORIZED", "Authentication required."
+        )
     return user
 
 
@@ -44,7 +47,15 @@ async def require_wedding_owner(
     result = await db.execute(select(WeddingEvent).where(WeddingEvent.slug == slug))
     wedding = result.scalar_one_or_none()
     if not wedding:
-        raise AppError(status.HTTP_404_NOT_FOUND, "WEDDING_NOT_FOUND", "Wedding registry not found.")
+        raise AppError(
+            status.HTTP_404_NOT_FOUND,
+            "WEDDING_NOT_FOUND",
+            "Wedding registry not found.",
+        )
     if wedding.owner_id != user.id:
-        raise AppError(status.HTTP_403_FORBIDDEN, "FORBIDDEN", "You do not own this wedding registry.")
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "FORBIDDEN",
+            "You do not own this wedding registry.",
+        )
     return wedding

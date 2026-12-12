@@ -8,7 +8,9 @@ class AppError(HTTPException):
     def __init__(self, status_code: int, code: str, message: str):
         self.code = code
         self.message = message
-        super().__init__(status_code=status_code, detail={"code": code, "message": message})
+        super().__init__(
+            status_code=status_code, detail={"code": code, "message": message}
+        )
 
 
 def register_exception_handlers(app: FastAPI) -> None:
@@ -28,23 +30,44 @@ def register_exception_handlers(app: FastAPI) -> None:
         )
 
     @app.exception_handler(RequestValidationError)
-    async def validation_error_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
-        errors = [{"field": ".".join(str(x) for x in err["loc"][1:]), "msg": err["msg"]} for err in exc.errors()]
+    async def validation_error_handler(
+        _: Request, exc: RequestValidationError
+    ) -> JSONResponse:
+        errors = [
+            {"field": ".".join(str(x) for x in err["loc"][1:]), "msg": err["msg"]}
+            for err in exc.errors()
+        ]
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            content={"error": {"code": "VALIDATION_ERROR", "message": "Invalid input data.", "details": errors}},
+            content={
+                "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Invalid input data.",
+                    "details": errors,
+                }
+            },
         )
 
     @app.exception_handler(RateLimitExceeded)
     async def rate_limit_handler(_: Request, __: RateLimitExceeded) -> JSONResponse:
         return JSONResponse(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            content={"error": {"code": "RATE_LIMIT_EXCEEDED", "message": "Too many requests. Please slow down."}},
+            content={
+                "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Too many requests. Please slow down.",
+                }
+            },
         )
 
     @app.exception_handler(Exception)
     async def unhandled_error_handler(_: Request, __: Exception) -> JSONResponse:
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            content={"error": {"code": "INTERNAL_SERVER_ERROR", "message": "An unexpected error occurred."}},
+            content={
+                "error": {
+                    "code": "INTERNAL_SERVER_ERROR",
+                    "message": "An unexpected error occurred.",
+                }
+            },
         )

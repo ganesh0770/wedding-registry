@@ -62,9 +62,9 @@ async def create_wedding(
         couple_names=payload.couple_names.strip(),
         wedding_date=payload.wedding_date,
         venue_note=payload.venue_note.strip() if payload.venue_note else None,
-        welcome_message=payload.welcome_message.strip()
-        if payload.welcome_message
-        else None,
+        welcome_message=(
+            payload.welcome_message.strip() if payload.welcome_message else None
+        ),
         theme_preset=payload.theme_preset,
     )
     db.add(wedding)
@@ -143,7 +143,9 @@ async def delete_wedding(
 #     db: AsyncSession = Depends(get_db),
 
 # ):
-#     result = await db.execute(select(WeddingEvent).where(WeddingEvent.id == wedding_id))
+#     result = await db.execute(
+#         select(WeddingEvent).where(WeddingEvent.id == wedding_id)
+#     )
 #     wedding = result.scalar_one_or_none()
 #     if not wedding:
 #         raise AppError(

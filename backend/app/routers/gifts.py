@@ -1,21 +1,32 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+
 from app.database import get_db
-from app.dependencies import get_current_user, get_optional_user
+from app.dependencies import get_current_user, get_optional_user, require_wedding_owner
 from app.exceptions import AppError
 from app.limiter import limiter
 from app.models import GiftItem, User
-from app.schemas import GiftClaimRequest, GiftCreateRequest, GiftOwnerDTO, GiftPublicDTO, GiftUpdateRequest
-from app.dependencies import require_wedding_owner
+from app.schemas import (
+    GiftClaimRequest,
+    GiftCreateRequest,
+    GiftOwnerDTO,
+    GiftPublicDTO,
+    GiftUpdateRequest,
+)
 
 router = APIRouter(tags=["gifts"])
 
 
-@router.post("/weddings/{slug}/gifts", response_model=GiftOwnerDTO, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/weddings/{slug}/gifts",
+    response_model=GiftOwnerDTO,
+    status_code=status.HTTP_201_CREATED,
+)
 async def add_gift(
     payload: GiftCreateRequest,
     wedding=Depends(require_wedding_owner),
@@ -46,13 +57,21 @@ async def update_gift(
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
-        select(GiftItem).options(selectinload(GiftItem.wedding)).where(GiftItem.id == gift_id)
+        select(GiftItem)
+        .options(selectinload(GiftItem.wedding))
+        .where(GiftItem.id == gift_id)
     )
     gift = result.scalar_one_or_none()
     if not gift:
-        raise AppError(status.HTTP_404_NOT_FOUND, "GIFT_NOT_FOUND", "Gift item not found.")
+        raise AppError(
+            status.HTTP_404_NOT_FOUND, "GIFT_NOT_FOUND", "Gift item not found."
+        )
     if gift.wedding.owner_id != user.id:
-        raise AppError(status.HTTP_403_FORBIDDEN, "FORBIDDEN", "Only the registry host can edit this gift.")
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "FORBIDDEN",
+            "Only the registry host can edit this gift.",
+        )
 
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(gift, field, value.strip() if isinstance(value, str) else value)
@@ -69,13 +88,21 @@ async def delete_gift(
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
-        select(GiftItem).options(selectinload(GiftItem.wedding)).where(GiftItem.id == gift_id)
+        select(GiftItem)
+        .options(selectinload(GiftItem.wedding))
+        .where(GiftItem.id == gift_id)
     )
     gift = result.scalar_one_or_none()
     if not gift:
-        raise AppError(status.HTTP_404_NOT_FOUND, "GIFT_NOT_FOUND", "Gift item not found.")
+        raise AppError(
+            status.HTTP_404_NOT_FOUND, "GIFT_NOT_FOUND", "Gift item not found."
+        )
     if gift.wedding.owner_id != user.id:
-        raise AppError(status.HTTP_403_FORBIDDEN, "FORBIDDEN", "Only the registry host can delete this gift.")
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "FORBIDDEN",
+            "Only the registry host can delete this gift.",
+        )
 
     await db.delete(gift)
     await db.commit()
@@ -90,13 +117,23 @@ async def claim_gift(
     user: User | None = Depends(get_optional_user),
     db: AsyncSession = Depends(get_db),
 ):
-    guest_name = (payload.claimed_by_name or (user.full_name if user else None) or "").strip()
+    guest_name = (
+        payload.claimed_by_name or (user.full_name if user else None) or ""
+    ).strip()
     if len(guest_name) < 2:
-        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "NAME_REQUIRED", "Please provide your name to claim a gift.")
+        raise AppError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "NAME_REQUIRED",
+            "Please provide your name to claim a gift.",
+        )
 
-    guest_email = str(payload.claimed_by_email) if payload.claimed_by_email else (user.email if user else None)
+    guest_email = (
+        str(payload.claimed_by_email)
+        if payload.claimed_by_email
+        else (user.email if user else None)
+    )
     message = payload.claimed_message.strip() if payload.claimed_message else None
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     stmt = (
         update(GiftItem)
@@ -119,7 +156,9 @@ async def claim_gift(
         await db.rollback()
         exists_res = await db.execute(select(GiftItem.id).where(GiftItem.id == gift_id))
         if not exists_res.scalar_one_or_none():
-            raise AppError(status.HTTP_404_NOT_FOUND, "GIFT_NOT_FOUND", "Gift item not found.")
+            raise AppError(
+                status.HTTP_404_NOT_FOUND, "GIFT_NOT_FOUND", "Gift item not found."
+            )
         raise AppError(
             status.HTTP_409_CONFLICT,
             "ALREADY_CLAIMED",
@@ -137,20 +176,27 @@ async def unclaim_gift(
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
-        select(GiftItem).options(selectinload(GiftItem.wedding)).where(GiftItem.id == gift_id)
+        select(GiftItem)
+        .options(selectinload(GiftItem.wedding))
+        .where(GiftItem.id == gift_id)
     )
     gift = result.scalar_one_or_none()
     if not gift:
-        raise AppError(status.HTTP_404_NOT_FOUND, "GIFT_NOT_FOUND", "Gift item not found.")
+        raise AppError(
+            status.HTTP_404_NOT_FOUND, "GIFT_NOT_FOUND", "Gift item not found."
+        )
 
     is_owner = gift.wedding.owner_id == user.id
-    is_claimer = gift.claimed_by_user_id is not None and gift.claimed_by_user_id == user.id
+    is_claimer = (
+        gift.claimed_by_user_id is not None and gift.claimed_by_user_id == user.id
+    )
 
     if not (is_owner or is_claimer):
         raise AppError(
             status.HTTP_403_FORBIDDEN,
             "FORBIDDEN",
-            "Only the wedding couple or the guest who claimed this gift can release it.",
+            "Only the wedding couple or the guest who claimed this gift "
+            "can release it.",
         )
 
     gift.is_claimed = False

@@ -1,6 +1,7 @@
 import re
 import uuid
 from datetime import date, datetime
+
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
@@ -112,7 +113,9 @@ class WeddingCreateRequest(StrictBase):
     def validate_slug(cls, v: str) -> str:
         cleaned = v.strip().lower()
         if not re.match(r"^[a-z0-9]+(?:-[a-z0-9]+)*$", cleaned):
-            raise ValueError("Slug must contain only lowercase letters, numbers, and hyphens.")
+            raise ValueError(
+                "Slug must contain only lowercase letters, numbers, and hyphens."
+            )
         return cleaned
 
 

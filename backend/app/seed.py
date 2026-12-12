@@ -1,6 +1,8 @@
 import asyncio
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
+
 from sqlalchemy import select
+
 from app.database import AsyncSessionLocal
 from app.models import GiftItem, User, WeddingEvent
 from app.security import hash_password
@@ -8,7 +10,9 @@ from app.security import hash_password
 
 async def seed() -> None:
     async with AsyncSessionLocal() as db:
-        existing = await db.execute(select(WeddingEvent).where(WeddingEvent.slug == "claire-and-julian"))
+        existing = await db.execute(
+            select(WeddingEvent).where(WeddingEvent.slug == "claire-and-julian")
+        )
         if existing.scalar_one_or_none():
             print("Seed data already exists — skipping.")
             return
@@ -17,7 +21,10 @@ async def seed() -> None:
             email="couple@example.com",
             password_hash=hash_password("Wedding2026!"),
             full_name="Claire & Julian Vance",
-            bio="Building a warm home filled with good coffee, music, and Sunday dinners.",
+            bio=(
+                "Building a warm home filled with good coffee, music, "
+                "and Sunday dinners."
+            ),
         )
         guest = User(
             email="guest@example.com",
@@ -36,7 +43,8 @@ async def seed() -> None:
             venue_note="Botanical Conservatory, Napa Valley",
             welcome_message=(
                 "Your presence at our wedding is the greatest gift we could ask for. "
-                "For friends and family who have inquired, we've curated a small collection "
+                "For friends and family who have inquired, "
+                "we've curated a small collection "
                 "of pieces to help us build our first home together."
             ),
             theme_preset="champagne",
@@ -44,12 +52,15 @@ async def seed() -> None:
         db.add(wedding)
         await db.flush()
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         gifts = [
             GiftItem(
                 wedding_id=wedding.id,
                 title="Breville Barista Express Espresso Machine",
-                description="Brushed stainless steel espresso maker with integrated conical burr grinder for slow Sunday mornings.",
+                description=(
+                    "Brushed stainless steel espresso maker with integrated "
+                    "conical burr grinder for slow Sunday mornings."
+                ),
                 category="Kitchen & Coffee",
                 image_url="https://images.unsplash.com/photo-1517668808822-9ebb02f2a0e6?w=800&q=80",
                 external_url="https://www.breville.com",
@@ -58,14 +69,19 @@ async def seed() -> None:
                 claimed_by_user_id=guest.id,
                 claimed_by_name="Maya Lin",
                 claimed_by_email="guest@example.com",
-                claimed_message="Can't wait for my first latte in your new kitchen! Love you both!",
+                claimed_message=(
+                    "Can't wait for my first latte in your new kitchen! Love you both!"
+                ),
                 claimed_at=now,
                 sort_order=1,
             ),
             GiftItem(
                 wedding_id=wedding.id,
                 title="Le Creuset Enameled Cast Iron Dutch Oven (5.5 Qt)",
-                description="Artichaut green Dutch oven for stews, sourdough loaves, and family gatherings.",
+                description=(
+                    "Artichaut green Dutch oven for stews, sourdough loaves, "
+                    "and family gatherings."
+                ),
                 category="Kitchen & Coffee",
                 image_url="https://images.unsplash.com/photo-1584990347449-a2d4c2c044c9?w=800&q=80",
                 external_url="https://www.lecreuset.com",
@@ -76,7 +92,10 @@ async def seed() -> None:
             GiftItem(
                 wedding_id=wedding.id,
                 title="Honeymoon Kyoto Ryokan Stay",
-                description="Contribute toward two nights at a traditional hot-spring ryokan in Kyoto during our autumn honeymoon.",
+                description=(
+                    "Contribute toward two nights at a traditional hot-spring "
+                    "ryokan in Kyoto during our autumn honeymoon."
+                ),
                 category="Honeymoon Fund",
                 image_url="https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?w=800&q=80",
                 price_hint="$350",
@@ -87,7 +106,10 @@ async def seed() -> None:
             GiftItem(
                 wedding_id=wedding.id,
                 title="Belgian Flax Linen Duvet Cover Set (Queen)",
-                description="Warm oatmeal washed linen bedding for effortless year-round comfort.",
+                description=(
+                    "Warm oatmeal washed linen bedding for effortless "
+                    "year-round comfort."
+                ),
                 category="Bedroom & Bath",
                 image_url="https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?w=800&q=80",
                 price_hint="$260",
@@ -101,7 +123,10 @@ async def seed() -> None:
             GiftItem(
                 wedding_id=wedding.id,
                 title="Handcrafted Stoneware Dinnerware Set (8-Piece)",
-                description="Matte ivory speckled ceramic dinner plates, salad plates, and pasta bowls.",
+                description=(
+                    "Matte ivory speckled ceramic dinner plates, salad plates, "
+                    "and pasta bowls."
+                ),
                 category="Dining & Entertaining",
                 image_url="https://images.unsplash.com/photo-1610701596007-11502861dcfa?w=800&q=80",
                 price_hint="$290",
@@ -111,7 +136,10 @@ async def seed() -> None:
             GiftItem(
                 wedding_id=wedding.id,
                 title="Riedel Veritas Cabernet Wine Glasses (Set of 4)",
-                description="Ultra-fine crystal stemware for celebrating anniversaries for decades to come.",
+                description=(
+                    "Ultra-fine crystal stemware for celebrating anniversaries "
+                    "for decades to come."
+                ),
                 category="Dining & Entertaining",
                 image_url="https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?w=800&q=80",
                 price_hint="$155",
@@ -121,7 +149,10 @@ async def seed() -> None:
             GiftItem(
                 wedding_id=wedding.id,
                 title="Sonos Era 300 Wireless Spatial Speaker",
-                description="Rich room-filling sound for dinner parties and weekend vinyl/streaming sessions.",
+                description=(
+                    "Rich room-filling sound for dinner parties and weekend "
+                    "vinyl/streaming sessions."
+                ),
                 category="Living Room",
                 image_url="https://images.unsplash.com/photo-1545454675-3531b543be5d?w=800&q=80",
                 price_hint="$449",
