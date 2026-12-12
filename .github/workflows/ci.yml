@@ -30,7 +30,7 @@ jobs:
 
     env:
       DATABASE_URL: postgresql+asyncpg://registry_user:registry_password@localhost:5432/wedding_registry
-
+      JWT_SECRET_KEY: ci-test-secret-key
     steps:
       - uses: actions/checkout@v4
 
