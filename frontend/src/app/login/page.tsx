@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, Suspense } from "react";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Eye, EyeOff } from "lucide-react";
 import { ApiError, apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { Eye, EyeOff } from "lucide-react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 
 function LoginForm() {
   const router = useRouter();
@@ -26,6 +26,7 @@ function LoginForm() {
     try {
       await apiFetch("/auth/login", {
         method: "POST",
+        credentials: 'include',
         body: JSON.stringify({ email, password }),
       });
       await refreshUser();
