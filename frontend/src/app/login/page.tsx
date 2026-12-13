@@ -26,7 +26,7 @@ function LoginForm() {
     try {
       await apiFetch("/auth/login", {
         method: "POST",
-        // credentials: 'include',
+        credentials: 'include',
         body: JSON.stringify({ email, password }),
       });
       await refreshUser();
