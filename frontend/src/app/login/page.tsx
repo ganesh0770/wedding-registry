@@ -29,7 +29,7 @@ function LoginForm() {
         credentials: 'include',
         body: JSON.stringify({ email, password }),
       });
-      await refreshUser();
+      // await refreshUser();
       router.push(nextPath);
       router.refresh();
     } catch (err) {
@@ -38,6 +38,7 @@ function LoginForm() {
       setLoading(false);
     }
   };
+
 
   return (
     <div className="mx-auto max-w-md px-4 py-16">
