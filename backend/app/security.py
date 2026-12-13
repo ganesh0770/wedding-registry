@@ -53,40 +53,13 @@ def decode_access_token(token: str) -> uuid.UUID | None:
         return None
 
 
-# def set_auth_cookies(response: Response, access_token: str, refresh_token: str) -> None:
-#     cookie_kwargs = {
-#         "httponly": True,
-#         "samesite": "lax",
-#         "secure": settings.COOKIE_SECURE,
-#         "domain": settings.COOKIE_DOMAIN or None,
-#     }
-#     response.set_cookie(
-#         key=ACCESS_COOKIE_NAME,
-#         value=access_token,
-#         max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-#         path="/",
-#         **cookie_kwargs,
-#     )
-#     response.set_cookie(
-#         key=REFRESH_COOKIE_NAME,
-#         value=refresh_token,
-#         max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400,
-#         path="/api/v1/auth",
-#         **cookie_kwargs,
-#     )
-
-
 def set_auth_cookies(response: Response, access_token: str, refresh_token: str) -> None:
     cookie_kwargs = {
         "httponly": True,
-        # CRITICAL: Must be "none" for cross-domain (Vercel -> Render)
-        # Note: "none" MUST be lowercase.
-        "samesite": "none",
-        # CRITICAL: Must be True if SameSite=None. Browsers block None+Insecure.
-        "secure": True,
+        "samesite": "lax",
+        "secure": settings.COOKIE_SECURE,
         "domain": settings.COOKIE_DOMAIN or None,
     }
-
     response.set_cookie(
         key=ACCESS_COOKIE_NAME,
         value=access_token,
@@ -94,7 +67,6 @@ def set_auth_cookies(response: Response, access_token: str, refresh_token: str) 
         path="/",
         **cookie_kwargs,
     )
-
     response.set_cookie(
         key=REFRESH_COOKIE_NAME,
         value=refresh_token,
@@ -102,6 +74,34 @@ def set_auth_cookies(response: Response, access_token: str, refresh_token: str) 
         path="/api/v1/auth",
         **cookie_kwargs,
     )
+
+
+# def set_auth_cookies(response: Response, access_token: str, refresh_token: str) -> None:
+#     cookie_kwargs = {
+#         "httponly": True,
+#         # CRITICAL: Must be "none" for cross-domain (Vercel -> Render)
+#         # Note: "none" MUST be lowercase.
+#         "samesite": "none",
+#         # CRITICAL: Must be True if SameSite=None. Browsers block None+Insecure.
+#         "secure": True,
+#         "domain": settings.COOKIE_DOMAIN or None,
+#     }
+
+#     response.set_cookie(
+#         key=ACCESS_COOKIE_NAME,
+#         value=access_token,
+#         max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+#         path="/",
+#         **cookie_kwargs,
+#     )
+
+#     response.set_cookie(
+#         key=REFRESH_COOKIE_NAME,
+#         value=refresh_token,
+#         max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400,
+#         path="/api/v1/auth",
+#         **cookie_kwargs,
+#     )
 
 
 def clear_auth_cookies(response: Response) -> None:
