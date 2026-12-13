@@ -29,7 +29,7 @@ function LoginForm() {
         credentials: 'include',
         body: JSON.stringify({ email, password }),
       });
-      // await refreshUser();
+      await refreshUser();
       router.push(nextPath);
       router.refresh();
     } catch (err) {
