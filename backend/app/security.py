@@ -56,8 +56,10 @@ def decode_access_token(token: str) -> uuid.UUID | None:
 def set_auth_cookies(response: Response, access_token: str, refresh_token: str) -> None:
     cookie_kwargs = {
         "httponly": True,
-        "samesite": "lax",
-        "secure": settings.COOKIE_SECURE,
+        # "samesite": "lax",
+        # "secure": settings.COOKIE_SECURE,
+        "samesite": "none",  # <--- MUST BE "none" (not "lax")
+        "secure": True,
         "domain": settings.COOKIE_DOMAIN or None,
     }
     response.set_cookie(
