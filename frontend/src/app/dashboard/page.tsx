@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
-import { Plus, QrCode, Settings, ExternalLink } from "lucide-react";
+import { QrInviteModal } from "@/components/QrInviteModal";
 import { ApiError, apiFetch } from "@/lib/api";
 import { WeddingSummary } from "@/lib/types";
-import { QrInviteModal } from "@/components/QrInviteModal";
+import { ExternalLink, Plus, QrCode, Settings } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 
 export default function DashboardPage() {
   const [weddings, setWeddings] = useState<WeddingSummary[]>([]);
@@ -23,7 +23,7 @@ export default function DashboardPage() {
   };
 
   useEffect(() => {
-    loadWeddings().catch(() => {});
+    loadWeddings().catch(() => { });
   }, []);
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -50,6 +50,7 @@ export default function DashboardPage() {
       setError(err instanceof ApiError ? err.message : "Could not create registry.");
     }
   };
+
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 space-y-12">
