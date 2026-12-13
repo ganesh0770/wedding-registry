@@ -19,23 +19,47 @@ function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // const handleSubmit = async (e: React.FormEvent) => {
+  //   e.preventDefault();
+  //   setLoading(true);
+  //   setError(null);
+  //   try {
+  //     await apiFetch("/auth/login", {
+  //       method: "POST",
+  //       credentials: 'include',
+  //       body: JSON.stringify({ email, password }),
+  //     });
+  //     await refreshUser();
+  //     router.push(nextPath);
+  //     router.refresh();
+  //   } catch (err) {
+  //     setError(err instanceof ApiError ? err.message : "Unable to sign in.");
+  //   } finally {
+  //     setLoading(false);
+  //   }
+  // };
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
     try {
+      // 1. Log in (Render sets the cookie)
       await apiFetch("/auth/login", {
         method: "POST",
         credentials: 'include',
         body: JSON.stringify({ email, password }),
       });
+
+      // 2. Fetch the user data so the AuthContext is updated
       await refreshUser();
-      router.push(nextPath);
-      router.refresh();
+
+      // 3. FORCE a full browser reload to the new page.
+      // Do NOT use router.push() for cross-domain cookies.
+      window.location.href = nextPath;
+
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Unable to sign in.");
-    } finally {
-      setLoading(false);
+      setLoading(false); // Only stop loading on error, otherwise let the page redirect
     }
   };
 
