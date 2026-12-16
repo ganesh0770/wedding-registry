@@ -71,8 +71,8 @@
 
 import { useAuth } from "@/lib/auth-context";
 import {
-  Gift,
   CalendarDays,
+  Gift,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -300,7 +300,7 @@ export function Navbar() {
               Create Registry
             </Link>
           )}
-          <button
+          {/* <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-expanded={mobileOpen}
@@ -315,6 +315,39 @@ export function Navbar() {
             ) : (
               <Menu className="h-5 w-5" />
             )}
+          </button> */}
+          <button
+            type="button"
+            onClick={() => setMobileOpen((prev) => !prev)}
+            aria-expanded={mobileOpen}
+            aria-controls="mobile-nav-drawer"
+            aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+            className="
+    relative inline-flex h-11 w-11 items-center justify-center
+    rounded-2xl border border-stone-200/80
+    bg-white/70 backdrop-blur-md
+    text-stone-800
+    shadow-sm shadow-stone-900/5
+    transition-all duration-200 ease-out
+    hover:-translate-y-0.5 hover:bg-white hover:shadow-md hover:shadow-stone-900/10
+    active:translate-y-0 active:scale-95
+    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/60 focus-visible:ring-offset-2 focus-visible:ring-offset-white
+  "
+          >
+            <span className="relative h-5 w-5">
+              <Menu
+                className={`
+        absolute inset-0 h-5 w-5 transition-all duration-200 ease-out
+        ${mobileOpen ? "rotate-90 scale-75 opacity-0" : "rotate-0 scale-100 opacity-100"}
+      `}
+              />
+              <X
+                className={`
+        absolute inset-0 h-5 w-5 transition-all duration-200 ease-out
+        ${mobileOpen ? "rotate-0 scale-100 opacity-100" : "-rotate-90 scale-75 opacity-0"}
+      `}
+              />
+            </span>
           </button>
         </div>
       </div>
