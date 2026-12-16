@@ -170,11 +170,7 @@ export default function ProfilePage() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 space-y-10">
       <div className="grid gap-8 md:grid-cols-2">
-<<<<<<< HEAD
         <form onSubmit={saveProfile} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-4 sm:p-6">
-=======
-        <form onSubmit={saveProfile} className="rounded-2xl border border-stone-200 bg-white p-6 space-y-4">
->>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
           <h1 className="font-serif text-2xl text-stone-900">Your Profile</h1>
           {profileMsg && <p className="text-sm text-emerald-700">{profileMsg}</p>}
           <div>
@@ -211,11 +207,7 @@ export default function ProfilePage() {
           </button>
         </form>
 
-<<<<<<< HEAD
         <div className="space-y-6 rounded-2xl border border-stone-200 bg-white p-4 sm:p-6">
-=======
-        <div className="rounded-2xl border border-stone-200 bg-white p-6 space-y-6">
->>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
           <div className="flex items-center gap-2">
             <Shield className="h-5 w-5 text-rose-800" />
             <h2 className="font-serif text-2xl text-stone-900">Security</h2>
@@ -265,13 +257,8 @@ export default function ProfilePage() {
         </div>
       </div>
 
-<<<<<<< HEAD
       <div className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-6">
         <div className="flex flex-wrap gap-x-4 gap-y-2 border-b border-stone-200 pb-3">
-=======
-      <div className="rounded-2xl border border-stone-200 bg-white p-6">
-        <div className="flex gap-4 border-b border-stone-200 pb-3">
->>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
           <button
             onClick={() => setActiveTab("weddings")}
             className={`inline-flex items-center gap-1.5 text-sm font-semibold ${activeTab === "weddings" ? "text-rose-800" : "text-stone-500"
@@ -291,25 +278,15 @@ export default function ProfilePage() {
         {activeTab === "weddings" ? (
           <div className="mt-4 divide-y divide-stone-100">
             {activity?.owned_weddings.map((w) => (
-<<<<<<< HEAD
               <div key={w.id} className="flex items-start justify-between gap-3 py-3">
                 <div className="min-w-0">
                   <p className="break-words font-serif text-lg text-stone-900">{w.couple_names}</p>
-=======
-              <div key={w.id} className="flex items-center justify-between py-3">
-                <div>
-                  <p className="font-serif text-lg text-stone-900">{w.couple_names}</p>
->>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
                   <p className="text-xs text-stone-500">
                     {w.claimed_gifts} of {w.total_gifts} gifts claimed
                   </p>
                 </div>
 
-<<<<<<< HEAD
                 <div className="flex shrink-0 items-center gap-2">
-=======
-                <div className="flex items-center gap-2">
->>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
                   <Link
                     href={`/w/${w.slug}/manage`}
                     className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium hover:bg-stone-100"
@@ -341,15 +318,9 @@ export default function ProfilePage() {
         ) : (
           <div className="mt-4 divide-y divide-stone-100">
             {activity?.claimed_gifts.map((g) => (
-<<<<<<< HEAD
               <div key={g.id} className="flex items-start justify-between gap-3 py-3">
                 <div className="min-w-0">
                   <p className="break-words font-medium text-stone-900">{g.title}</p>
-=======
-              <div key={g.id} className="flex items-center justify-between py-3">
-                <div>
-                  <p className="font-medium text-stone-900">{g.title}</p>
->>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
                   <p className="text-xs text-stone-500">
                     For{" "}
                     <Link href={`/w/${g.wedding_slug}`} className="underline">
@@ -359,11 +330,7 @@ export default function ProfilePage() {
                 </div>
                 <button
                   onClick={() => handleUnclaim(g.id)}
-<<<<<<< HEAD
                   className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-stone-300 px-3 py-1.5 text-xs hover:bg-stone-100"
-=======
-                  className="inline-flex items-center gap-1 rounded-lg border border-stone-300 px-3 py-1.5 text-xs hover:bg-stone-100"
->>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
                 >
                   <Undo2 className="h-3.5 w-3.5" /> Release Gift
                 </button>

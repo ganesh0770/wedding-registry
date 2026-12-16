@@ -4,15 +4,12 @@ export interface User {
   full_name: string;
   avatar_url: string | null;
   bio: string | null;
-<<<<<<< HEAD
   is_workspace_guest: boolean;
   role: "user" | "admin" | "super_admin";
   suspended_at: string | null;
   suspension_reason: string | null;
   is_impersonating: boolean;
   impersonated_by_name: string | null;
-=======
->>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
   created_at: string;
 }
 

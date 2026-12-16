@@ -1,9 +1,6 @@
 FROM python:3.12-slim
 WORKDIR /app
-<<<<<<< HEAD
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
-=======
->>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .

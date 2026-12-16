@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 import uuid
 from datetime import UTC, datetime
 
@@ -16,21 +15,10 @@ from app.security import (
     decode_access_token,
     decode_impersonation_token,
 )
-=======
-from fastapi import Depends, Request, status
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.database import get_db
-from app.exceptions import AppError
-from app.models import User, WeddingEvent
-from app.security import ACCESS_COOKIE_NAME, decode_access_token
->>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
 
 
 async def get_optional_user(
     request: Request,
-<<<<<<< HEAD
     response: Response,
     db: AsyncSession = Depends(get_db),
 ) -> User | None:
@@ -48,10 +36,6 @@ async def get_optional_user(
                 return user
         response.delete_cookie(IMPERSONATION_COOKIE_NAME, path="/", domain=settings.COOKIE_DOMAIN or None)
 
-=======
-    db: AsyncSession = Depends(get_db),
-) -> User | None:
->>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
     token = request.cookies.get(ACCESS_COOKIE_NAME)
     if not token:
         auth_header = request.headers.get("Authorization", "")
@@ -70,7 +54,6 @@ async def get_optional_user(
 
 
 async def get_current_user(
-<<<<<<< HEAD
     request: Request,
     user: User | None = Depends(get_optional_user),
     db: AsyncSession = Depends(get_db),
@@ -182,12 +165,6 @@ async def require_super_admin(
         raise AppError(status.HTTP_403_FORBIDDEN, "IMPERSONATION_ADMIN_FORBIDDEN", "Admin tools are unavailable during impersonation.")
     if user.role != "super_admin":
         raise AppError(status.HTTP_403_FORBIDDEN, "SUPER_ADMIN_REQUIRED", "Super administrator access is required.")
-=======
-    user: User | None = Depends(get_optional_user),
-) -> User:
-    if not user:
-        raise AppError(status.HTTP_401_UNAUTHORIZED, "UNAUTHORIZED", "Authentication required.")
->>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
     return user
 
 

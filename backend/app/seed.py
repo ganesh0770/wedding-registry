@@ -150,24 +150,17 @@
 #     asyncio.run(seed())
 
 import asyncio
-<<<<<<< HEAD
 import secrets
 from datetime import UTC, date, datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-=======
-from datetime import UTC, date, datetime
-
-from sqlalchemy import select
->>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
 
 from app.database import AsyncSessionLocal
 from app.models import GiftItem, User, WeddingEvent
 from app.security import hash_password
 
 
-<<<<<<< HEAD
 async def _ensure_ai_user(db: AsyncSession) -> User:
     result = await db.execute(select(User).where(User.email == "ai@evergift.internal"))
     ai_user = result.scalar_one_or_none()
@@ -191,12 +184,6 @@ async def seed() -> None:
         existing = await db.execute(select(WeddingEvent).where(WeddingEvent.slug == "claire-and-julian"))
         if existing.scalar_one_or_none():
             await db.commit()
-=======
-async def seed() -> None:
-    async with AsyncSessionLocal() as db:
-        existing = await db.execute(select(WeddingEvent).where(WeddingEvent.slug == "claire-and-julian"))
-        if existing.scalar_one_or_none():
->>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
             print("Seed data already exists — skipping.")
             return
 

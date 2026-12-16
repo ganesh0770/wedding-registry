@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 import asyncio
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -57,16 +56,6 @@ async def lifespan(_: FastAPI):
             reminder_task,
             return_exceptions=True,
         )
-=======
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-from slowapi.middleware import SlowAPIMiddleware
-
-from app.config import settings
-from app.exceptions import register_exception_handlers
-from app.limiter import limiter
-from app.routers import auth, gifts, profile, weddings
->>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -74,10 +63,7 @@ app = FastAPI(
     version="1.0.1",
     docs_url="/api/docs",
     openapi_url="/api/openapi.json",
-<<<<<<< HEAD
     lifespan=lifespan,
-=======
->>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
 )
 
 
@@ -120,7 +106,6 @@ app.add_middleware(
 register_exception_handlers(app)
 
 app.include_router(auth.router, prefix="/api/v1")
-<<<<<<< HEAD
 app.include_router(admin.router, prefix="/api/v1")
 app.include_router(admin.support_router, prefix="/api/v1")
 app.include_router(admin.reports_router, prefix="/api/v1")
@@ -137,8 +122,3 @@ app.include_router(push.router, prefix="/api/v1")
 app.include_router(channels.router, prefix="/api/v1")
 app.include_router(search.router, prefix="/api/v1")
 app.include_router(workspace.router, prefix="/api/v1")
-=======
-app.include_router(profile.router, prefix="/api/v1")
-app.include_router(weddings.router, prefix="/api/v1")
-app.include_router(gifts.router, prefix="/api/v1")
->>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
