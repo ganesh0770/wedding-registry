@@ -75,10 +75,8 @@ import {
   Gift,
   LayoutDashboard,
   LogOut,
-  Menu,
   MessageCircle,
-  UserCircle,
-  X
+  UserCircle
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -321,31 +319,24 @@ export function Navbar() {
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-expanded={mobileOpen}
             aria-controls="mobile-nav-drawer"
-            aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
-            className="
-    relative inline-flex h-11 w-11 items-center justify-center
-    rounded-2xl border border-stone-200/80
-    bg-white/70 backdrop-blur-md
-    text-stone-800
-    shadow-sm shadow-stone-900/5
-    transition-all duration-200 ease-out
-    hover:-translate-y-0.5 hover:bg-white hover:shadow-md hover:shadow-stone-900/10
-    active:translate-y-0 active:scale-95
-    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/60 focus-visible:ring-offset-2 focus-visible:ring-offset-white
-  "
+            aria-label={
+              mobileOpen ? "Close navigation menu" : "Open navigation menu"
+            }
+            className={`relative inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-2xl ring-1 backdrop-blur-md transition-colors duration-200 [-webkit-tap-highlight-color:transparent] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 motion-reduce:transition-none md:hidden ${mobileOpen
+                ? "bg-stone-900 text-white ring-stone-900"
+                : "bg-white/70 text-stone-900 ring-stone-900/10 active:bg-white"
+              }`}
           >
-            <span className="relative h-5 w-5">
-              <Menu
-                className={`
-        absolute inset-0 h-5 w-5 transition-all duration-200 ease-out
-        ${mobileOpen ? "rotate-90 scale-75 opacity-0" : "rotate-0 scale-100 opacity-100"}
-      `}
+            <span aria-hidden="true" className="relative block h-3 w-5">
+              <span
+                className={`absolute left-0 h-0.5 w-5 rounded-full bg-current transition-all duration-200 ease-out motion-reduce:transition-none ${mobileOpen ? "top-1/2 -translate-y-1/2 rotate-45" : "top-0"
+                  }`}
               />
-              <X
-                className={`
-        absolute inset-0 h-5 w-5 transition-all duration-200 ease-out
-        ${mobileOpen ? "rotate-0 scale-100 opacity-100" : "-rotate-90 scale-75 opacity-0"}
-      `}
+              <span
+                className={`absolute left-0 h-0.5 rounded-full bg-current transition-all duration-200 ease-out motion-reduce:transition-none ${mobileOpen
+                    ? "top-1/2 w-5 -translate-y-1/2 -rotate-45"
+                    : "top-2.5 w-3"
+                  }`}
               />
             </span>
           </button>
