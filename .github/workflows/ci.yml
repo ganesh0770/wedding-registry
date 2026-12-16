@@ -16,7 +16,9 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16-alpine
+        # image: postgres:16-alpine
+        image: mirror.gcr.io/library/postgres:16-alpine
+        
         env:
           POSTGRES_USER: registry_user
           POSTGRES_PASSWORD: registry_password
