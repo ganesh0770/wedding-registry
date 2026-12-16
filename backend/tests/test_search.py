@@ -176,9 +176,7 @@ async def test_global_search_indexes_content_filenames_transcripts_and_visible_c
             )
             await db.flush()
 
-            results = await _run_search(
-                db, user, "ceremony", None, None, None, None, 20, 0, True
-            )
+            results = await _run_search(db, user, "ceremony", None, None, None, None, 20, 0, True)
 
             result_ids = {result["id"] for result in results}
             result_kinds = {result["kind"] for result in results}
@@ -190,9 +188,7 @@ async def test_global_search_indexes_content_filenames_transcripts_and_visible_c
             assert result_kinds == {"message", "call_transcript", "channel_post"}
             assert all("<mark>" in result["highlight"] for result in results)
 
-            filename_results = await _run_search(
-                db, user, "itinerary", None, None, None, None, 20, 0, False
-            )
+            filename_results = await _run_search(db, user, "itinerary", None, None, None, None, 20, 0, False)
             assert filename_results[0]["id"] == str(file_message_id)
 
             page = await _run_search(db, user, "ceremony", None, None, None, None, 1, 0, True)
@@ -202,12 +198,8 @@ async def test_global_search_indexes_content_filenames_transcripts_and_visible_c
 
             voice_message.transcript_text = "rehearsal anthem"
             await db.flush()
-            ceremony_results = await _run_search(
-                db, user, "ceremony", None, None, None, None, 20, 0, False
-            )
-            rehearsal_results = await _run_search(
-                db, user, "rehearsal", None, None, None, None, 20, 0, False
-            )
+            ceremony_results = await _run_search(db, user, "ceremony", None, None, None, None, 20, 0, False)
+            rehearsal_results = await _run_search(db, user, "rehearsal", None, None, None, None, 20, 0, False)
             assert voice_message_id not in {uuid.UUID(result["id"]) for result in ceremony_results}
             assert voice_message_id in {uuid.UUID(result["id"]) for result in rehearsal_results}
     finally:

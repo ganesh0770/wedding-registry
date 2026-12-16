@@ -113,9 +113,7 @@ async def test_reaction_toggle_and_reply_preview_use_persisted_state(monkeypatch
             assert await _toggle_message_reaction(db, parent_id, user_id, "❤️") == "added"
             assert await _toggle_message_reaction(db, parent_id, other_user_id, "❤️") == "added"
             reactions = await _message_dtos(db, [(parent, other_user)], user_id)
-            assert [(item.emoji, item.count, item.user_reacted) for item in reactions[0].reactions] == [
-                ("❤️", 2, True)
-            ]
+            assert [(item.emoji, item.count, item.user_reacted) for item in reactions[0].reactions] == [("❤️", 2, True)]
             assert await _toggle_message_reaction(db, parent_id, user_id, "❤️") == "removed"
             remaining = await _message_dtos(db, [(parent, other_user)], user_id)
             assert remaining[0].reactions[0].count == 1

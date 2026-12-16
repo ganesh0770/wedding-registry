@@ -107,11 +107,7 @@ async def list_my_statuses(
     db: AsyncSession = Depends(get_db),
 ):
     now = datetime.now(UTC)
-    result = await db.execute(
-        select(Status)
-        .where(Status.user_id == user.id, Status.expires_at > now)
-        .order_by(Status.created_at)
-    )
+    result = await db.execute(select(Status).where(Status.user_id == user.id, Status.expires_at > now).order_by(Status.created_at))
     statuses = result.scalars().all()
     if not statuses:
         return []
@@ -132,10 +128,7 @@ async def list_my_statuses(
                 viewed_at=view.viewed_at,
             )
         )
-    return [
-        _status_dto(status_item, user, viewers_by_status.get(status_item.id, []))
-        for status_item in statuses
-    ]
+    return [_status_dto(status_item, user, viewers_by_status.get(status_item.id, [])) for status_item in statuses]
 
 
 @router.post("", response_model=StatusDTO, status_code=status.HTTP_201_CREATED)

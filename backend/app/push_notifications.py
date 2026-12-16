@@ -24,9 +24,7 @@ async def send_push_notification(
         return
 
     try:
-        subscriptions = (
-            await db.execute(select(PushSubscription).where(PushSubscription.user_id == user_id))
-        ).scalars().all()
+        subscriptions = (await db.execute(select(PushSubscription).where(PushSubscription.user_id == user_id))).scalars().all()
         expired_endpoints = []
         for subscription in subscriptions:
             subscription_info = {

@@ -73,9 +73,7 @@ async def list_users(
     statement = select(User).order_by(User.created_at.desc(), User.id).limit(limit).offset(offset)
     if query.strip():
         term = f"%{query.strip().lower()}%"
-        statement = statement.where(
-            func.lower(User.email).like(term) | func.lower(User.full_name).like(term)
-        )
+        statement = statement.where(func.lower(User.email).like(term) | func.lower(User.full_name).like(term))
     return (await db.execute(statement)).scalars().all()
 
 
@@ -95,9 +93,7 @@ async def suspend_user(
     target.suspended_at = datetime.now(UTC)
     target.suspension_reason = payload.reason
     await db.execute(
-        update(UserSession)
-        .where(UserSession.user_id == target.id, UserSession.revoked_at.is_(None))
-        .values(revoked_at=datetime.now(UTC))
+        update(UserSession).where(UserSession.user_id == target.id, UserSession.revoked_at.is_(None)).values(revoked_at=datetime.now(UTC))
     )
     db.add(_audit(admin.id, "user_suspended", "user", target.id, {"reason": payload.reason}))
     await db.commit()
@@ -258,9 +254,7 @@ async def moderate_message(
     admin: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    message = (
-        await db.execute(select(Message).where(Message.id == message_id).with_for_update())
-    ).scalar_one_or_none()
+    message = (await db.execute(select(Message).where(Message.id == message_id).with_for_update())).scalar_one_or_none()
     if message is None or message.deleted_at is not None:
         raise AppError(404, "MESSAGE_NOT_FOUND", "Message not found.")
     now = datetime.now(UTC)
@@ -344,9 +338,7 @@ async def analytics(
     return {
         "dau": dau or 0,
         "mau": mau or 0,
-        "messages_per_day": [
-            {"date": day.isoformat(), "count": count} for day, count in daily_messages
-        ],
+        "messages_per_day": [{"date": day.isoformat(), "count": count} for day, count in daily_messages],
         "media_bytes": media_volume or 0,
     }
 
@@ -382,10 +374,7 @@ async def list_feature_flags(
     db: AsyncSession = Depends(get_db),
 ):
     rows = (await db.execute(select(FeatureFlag).order_by(FeatureFlag.key, FeatureFlag.scope))).scalars().all()
-    return [
-        {"key": item.key, "scope": item.scope, "enabled": item.enabled, "rollout_percent": item.rollout_percent}
-        for item in rows
-    ]
+    return [{"key": item.key, "scope": item.scope, "enabled": item.enabled, "rollout_percent": item.rollout_percent} for item in rows]
 
 
 @router.put("/feature-flags")
@@ -502,13 +491,7 @@ async def respond_to_impersonation_request(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    request = (
-        await db.execute(
-            select(ImpersonationRequest)
-            .where(ImpersonationRequest.id == request_id)
-            .with_for_update()
-        )
-    ).scalar_one_or_none()
+    request = (await db.execute(select(ImpersonationRequest).where(ImpersonationRequest.id == request_id).with_for_update())).scalar_one_or_none()
     if request is None or request.user_id != user.id:
         raise AppError(404, "IMPERSONATION_REQUEST_NOT_FOUND", "Support request not found.")
     if request.status != "pending" or request.expires_at <= datetime.now(UTC):
@@ -527,13 +510,7 @@ async def exchange_impersonation_consent(
     admin: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    request = (
-        await db.execute(
-            select(ImpersonationRequest)
-            .where(ImpersonationRequest.id == request_id)
-            .with_for_update()
-        )
-    ).scalar_one_or_none()
+    request = (await db.execute(select(ImpersonationRequest).where(ImpersonationRequest.id == request_id).with_for_update())).scalar_one_or_none()
     now = datetime.now(UTC)
     if request is None or request.admin_id != admin.id:
         raise AppError(404, "IMPERSONATION_REQUEST_NOT_FOUND", "Support request not found.")

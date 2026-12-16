@@ -272,16 +272,12 @@ async def _workspace_for_wedding(
             .values(id=uuid.uuid4(), wedding_id=wedding.id)
             .on_conflict_do_nothing(index_elements=[WeddingWorkspace.wedding_id])
         )
-        workspace_result = await db.execute(
-            select(WeddingWorkspace).where(WeddingWorkspace.wedding_id == wedding.id)
-        )
+        workspace_result = await db.execute(select(WeddingWorkspace).where(WeddingWorkspace.wedding_id == wedding.id))
         workspace = workspace_result.scalar_one()
         await db.execute(
             insert(WorkspaceMember)
             .values(workspace_id=workspace.id, user_id=user_id, role="owner")
-            .on_conflict_do_nothing(
-                index_elements=[WorkspaceMember.workspace_id, WorkspaceMember.user_id]
-            )
+            .on_conflict_do_nothing(index_elements=[WorkspaceMember.workspace_id, WorkspaceMember.user_id])
         )
         await db.commit()
     else:
@@ -325,13 +321,17 @@ async def _workspace_by_id(
 async def _send_workspace_update(workspace_id: uuid.UUID, entity: str, entity_id: uuid.UUID) -> None:
     async with AsyncSessionLocal() as db:
         member_ids = (
-            await db.execute(
-                select(WorkspaceMember.user_id).where(
-                    WorkspaceMember.workspace_id == workspace_id,
-                    WorkspaceMember.role != "vendor",
+            (
+                await db.execute(
+                    select(WorkspaceMember.user_id).where(
+                        WorkspaceMember.workspace_id == workspace_id,
+                        WorkspaceMember.role != "vendor",
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
     event = {
         "type": "workspace_update",
         "workspace_id": str(workspace_id),
@@ -476,10 +476,7 @@ async def list_workspace_members(
         )
         .order_by(WorkspaceMember.role, User.full_name)
     )
-    return [
-        {"user_id": member.user_id, "full_name": member_user.full_name, "role": member.role}
-        for member, member_user in rows
-    ]
+    return [{"user_id": member.user_id, "full_name": member_user.full_name, "role": member.role} for member, member_user in rows]
 
 
 @router.get("/guest-chat")
@@ -540,9 +537,7 @@ async def get_workspace_summary(
         }
         for category_id, name, budget_limit, committed, spent in category_rows
     ]
-    vendors = await db.scalar(
-        select(func.count(WorkspaceVendor.id)).where(WorkspaceVendor.workspace_id == workspace.id)
-    )
+    vendors = await db.scalar(select(func.count(WorkspaceVendor.id)).where(WorkspaceVendor.workspace_id == workspace.id))
     return {
         "workspace_id": workspace.id,
         "wedding_id": wedding.id,
@@ -568,11 +563,7 @@ async def list_todos(
     db: AsyncSession = Depends(get_db),
 ):
     workspace, _, _ = await _workspace_by_id(db, workspace_id, user.id)
-    statement = (
-        select(WorkspaceTodo, User)
-        .outerjoin(User, User.id == WorkspaceTodo.assigned_to)
-        .where(WorkspaceTodo.workspace_id == workspace.id)
-    )
+    statement = select(WorkspaceTodo, User).outerjoin(User, User.id == WorkspaceTodo.assigned_to).where(WorkspaceTodo.workspace_id == workspace.id)
     if status:
         statement = statement.where(WorkspaceTodo.status == status)
     rows = (await db.execute(statement.order_by(WorkspaceTodo.due_date.nulls_last(), WorkspaceTodo.created_at))).all()
@@ -742,9 +733,7 @@ async def delete_budget_category(
     return {"id": category_id, "deleted": True}
 
 
-async def _category_for_workspace(
-    db: AsyncSession, category_id: uuid.UUID, user_id: uuid.UUID
-) -> tuple[BudgetCategory, WeddingWorkspace]:
+async def _category_for_workspace(db: AsyncSession, category_id: uuid.UUID, user_id: uuid.UUID) -> tuple[BudgetCategory, WeddingWorkspace]:
     category = await db.get(BudgetCategory, category_id)
     if category is None:
         raise AppError(404, "BUDGET_CATEGORY_NOT_FOUND", "This budget category does not exist.")
@@ -865,22 +854,12 @@ async def list_vendors(
 ):
     workspace, _, _ = await _workspace_by_id(db, workspace_id, user.id)
     vendors = list(
-        (
-            await db.execute(
-                select(WorkspaceVendor)
-                .where(WorkspaceVendor.workspace_id == workspace.id)
-                .order_by(WorkspaceVendor.name)
-            )
-        ).scalars()
+        (await db.execute(select(WorkspaceVendor).where(WorkspaceVendor.workspace_id == workspace.id).order_by(WorkspaceVendor.name))).scalars()
     )
     results = []
     for vendor in vendors:
         quotes = list(
-            (
-                await db.execute(
-                    select(VendorQuote).where(VendorQuote.vendor_id == vendor.id).order_by(VendorQuote.created_at.desc())
-                )
-            ).scalars()
+            (await db.execute(select(VendorQuote).where(VendorQuote.vendor_id == vendor.id).order_by(VendorQuote.created_at.desc()))).scalars()
         )
         results.append(
             {
@@ -947,9 +926,7 @@ async def delete_vendor(
     db: AsyncSession = Depends(get_db),
 ):
     vendor, workspace = await _require_vendor(db, vendor_id, user.id)
-    guest_ids = (
-        await db.execute(select(WorkspaceInvite.user_id).where(WorkspaceInvite.vendor_id == vendor.id))
-    ).scalars().all()
+    guest_ids = (await db.execute(select(WorkspaceInvite.user_id).where(WorkspaceInvite.vendor_id == vendor.id))).scalars().all()
     for guest_id in guest_ids:
         guest_access = await db.get(WorkspaceGuestAccess, guest_id)
         if guest_access is not None:
@@ -1093,11 +1070,7 @@ async def accept_vendor_invite(
     db: AsyncSession = Depends(get_db),
 ):
     token_hash = hashlib.sha256(payload.token.encode()).hexdigest()
-    invite = (
-        await db.execute(
-            select(WorkspaceInvite).where(WorkspaceInvite.token_hash == token_hash).with_for_update()
-        )
-    ).scalar_one_or_none()
+    invite = (await db.execute(select(WorkspaceInvite).where(WorkspaceInvite.token_hash == token_hash).with_for_update())).scalar_one_or_none()
     now = datetime.now(UTC)
     if invite is None or invite.accepted_at is not None or invite.expires_at <= now:
         raise AppError(400, "INVITE_INVALID", "This vendor invitation is invalid or expired.")
@@ -1133,10 +1106,7 @@ async def plan_with_ai(
     todos = list(
         (
             await db.execute(
-                select(WorkspaceTodo)
-                .where(WorkspaceTodo.workspace_id == workspace.id)
-                .order_by(WorkspaceTodo.due_date.nulls_last())
-                .limit(80)
+                select(WorkspaceTodo).where(WorkspaceTodo.workspace_id == workspace.id).order_by(WorkspaceTodo.due_date.nulls_last()).limit(80)
             )
         ).scalars()
     )
@@ -1157,19 +1127,9 @@ async def plan_with_ai(
         )
     ).all()
     vendors = list(
-        (
-            await db.execute(
-                select(WorkspaceVendor).where(WorkspaceVendor.workspace_id == workspace.id).order_by(WorkspaceVendor.name)
-            )
-        ).scalars()
+        (await db.execute(select(WorkspaceVendor).where(WorkspaceVendor.workspace_id == workspace.id).order_by(WorkspaceVendor.name))).scalars()
     )
-    gifts = list(
-        (
-            await db.execute(
-                select(GiftItem).where(GiftItem.wedding_id == wedding.id).order_by(GiftItem.sort_order).limit(80)
-            )
-        ).scalars()
-    )
+    gifts = list((await db.execute(select(GiftItem).where(GiftItem.wedding_id == wedding.id).order_by(GiftItem.sort_order).limit(80))).scalars())
     sources = []
     for todo in todos:
         sources.append(
@@ -1187,8 +1147,7 @@ async def plan_with_ai(
                 "type": "budget",
                 "label": category.name,
                 "detail": (
-                    f"budget_limit_cents={category.budget_limit_cents}; "
-                    f"committed_cents={int(committed_cents)}; spent_cents={int(spent_cents)}"
+                    f"budget_limit_cents={category.budget_limit_cents}; " f"committed_cents={int(committed_cents)}; spent_cents={int(spent_cents)}"
                 ),
             }
         )
@@ -1219,9 +1178,7 @@ async def plan_with_ai(
     )
     raw = ""
     try:
-        async for chunk in _openai_content_stream(
-            [{"role": "system", "content": prompt}, {"role": "user", "content": payload.question}]
-        ):
+        async for chunk in _openai_content_stream([{"role": "system", "content": prompt}, {"role": "user", "content": payload.question}]):
             raw += chunk
         result = json.loads(raw)
     except (RuntimeError, json.JSONDecodeError) as error:

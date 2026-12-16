@@ -51,6 +51,7 @@ async def test_edit_delete_tombstone_and_restore(monkeypatch) -> None:
     try:
         async with async_sessionmaker(engine, expire_on_commit=False, autoflush=False)() as db:
             user, _, conversation, message = await _create_chat(db)
+
             async def no_op_send(*_args):
                 return None
 

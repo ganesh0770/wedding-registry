@@ -110,11 +110,7 @@ async def stripe_webhook(
         logger.error("Payment request sender %s no longer exists.", message.sender_id)
         return {"received": True}
     participant_ids = (
-        await db.execute(
-            select(ConversationParticipant.user_id).where(
-                ConversationParticipant.conversation_id == conversation_id
-            )
-        )
+        await db.execute(select(ConversationParticipant.user_id).where(ConversationParticipant.conversation_id == conversation_id))
     ).scalars()
     event_payload = {
         "type": "message_update",

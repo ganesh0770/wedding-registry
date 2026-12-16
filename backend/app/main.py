@@ -57,6 +57,7 @@ async def lifespan(_: FastAPI):
             return_exceptions=True,
         )
 
+
 app = FastAPI(
     title=settings.APP_NAME,
     # version="1.0.0",

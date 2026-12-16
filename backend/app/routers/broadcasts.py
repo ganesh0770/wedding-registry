@@ -82,9 +82,7 @@ class BroadcastSendRequest(StrictBase):
     def validate_content(self):
         self.content = self.content.strip() if self.content else None
         if self.message_type == "text":
-            if not self.content or any(
-                (self.media_key, self.media_filename, self.media_content_type, self.media_size)
-            ):
+            if not self.content or any((self.media_key, self.media_filename, self.media_content_type, self.media_size)):
                 raise ValueError("Text broadcasts require content and cannot include media.")
         elif not all((self.media_key, self.media_filename, self.media_content_type, self.media_size)):
             raise ValueError("Media broadcasts require a key, filename, content type, and size.")
@@ -104,9 +102,7 @@ async def _require_broadcast(db: AsyncSession, broadcast_id: uuid.UUID) -> Broad
     return broadcast
 
 
-async def _require_owner(
-    db: AsyncSession, broadcast_id: uuid.UUID, user_id: uuid.UUID
-) -> BroadcastList:
+async def _require_owner(db: AsyncSession, broadcast_id: uuid.UUID, user_id: uuid.UUID) -> BroadcastList:
     broadcast = await _require_broadcast(db, broadcast_id)
     if broadcast.owner_id != user_id:
         raise AppError(403, "NOT_BROADCAST_OWNER", "Only the list owner can manage this broadcast.")
@@ -136,11 +132,7 @@ async def _send_broadcast_locked(
     db: AsyncSession,
     broadcast_message_id: uuid.UUID,
 ) -> tuple[dict | None, int, int]:
-    result = await db.execute(
-        select(BroadcastMessage)
-        .where(BroadcastMessage.id == broadcast_message_id)
-        .with_for_update()
-    )
+    result = await db.execute(select(BroadcastMessage).where(BroadcastMessage.id == broadcast_message_id).with_for_update())
     broadcast_message = result.scalar_one_or_none()
     if broadcast_message is None:
         raise AppError(404, "BROADCAST_MESSAGE_NOT_FOUND", "This broadcast message does not exist.")
@@ -170,9 +162,7 @@ async def _send_broadcast_locked(
         },
         key=str,
     )
-    await db.execute(
-        select(User.id).where(User.id.in_(user_ids)).order_by(User.id).with_for_update()
-    )
+    await db.execute(select(User.id).where(User.id.in_(user_ids)).order_by(User.id).with_for_update())
     media_url = None
     if broadcast_message.media_key:
         if not _storage_is_configured():
@@ -188,9 +178,7 @@ async def _send_broadcast_locked(
             logger.info("Skipping a muted broadcast recipient.")
             continue
 
-        conversation_id, _ = await _ensure_direct_conversation(
-            db, broadcast_message.sender_id, recipient.user_id
-        )
+        conversation_id, _ = await _ensure_direct_conversation(db, broadcast_message.sender_id, recipient.user_id)
         existing = await db.execute(
             select(Message)
             .where(
@@ -235,11 +223,15 @@ async def _send_broadcast_locked(
         "sent_count": sent_count,
         "skipped_muted_count": skipped_count,
     }
-    return {
-        "event": event,
-        "messages": delivered_messages,
-        "sender_id": broadcast_message.sender_id,
-    }, sent_count, skipped_count
+    return (
+        {
+            "event": event,
+            "messages": delivered_messages,
+            "sender_id": broadcast_message.sender_id,
+        },
+        sent_count,
+        skipped_count,
+    )
 
 
 async def _dispatch_broadcast_notifications(
@@ -269,11 +261,7 @@ async def _dispatch_broadcast_notifications(
             sender_name = message["sender_name"]
             await send_push_to_user(db, recipient_id, sender_name)
     if delivered_message_ids:
-        await db.execute(
-            update(MessageReceipt)
-            .where(MessageReceipt.message_id.in_(delivered_message_ids))
-            .values(delivered_at=datetime.now(UTC))
-        )
+        await db.execute(update(MessageReceipt).where(MessageReceipt.message_id.in_(delivered_message_ids)).values(delivered_at=datetime.now(UTC)))
         await db.commit()
     await connection_manager.send_to_user(dispatch["sender_id"], dispatch["event"])
 
@@ -318,20 +306,13 @@ async def scheduled_broadcast_loop() -> None:
         await asyncio.sleep(60)
 
 
-
-
-
 @router.get("")
 async def list_broadcast_lists(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     owned = list(
-        (
-            await db.execute(
-                select(BroadcastList).where(BroadcastList.owner_id == user.id).order_by(BroadcastList.created_at.desc())
-            )
-        ).scalars()
+        (await db.execute(select(BroadcastList).where(BroadcastList.owner_id == user.id).order_by(BroadcastList.created_at.desc()))).scalars()
     )
     subscriptions = (
         await db.execute(
@@ -383,10 +364,7 @@ async def create_broadcast_list(
     )
     db.add(broadcast)
     await db.flush()
-    db.add_all(
-        BroadcastRecipient(list_id=broadcast.id, user_id=user_id)
-        for user_id in recipient_ids
-    )
+    db.add_all(BroadcastRecipient(list_id=broadcast.id, user_id=user_id) for user_id in recipient_ids)
     await db.commit()
     return {"id": broadcast.id, "name": broadcast.name, "recipient_count": len(recipient_ids)}
 
@@ -454,9 +432,7 @@ async def create_broadcast_message(
     db: AsyncSession = Depends(get_db),
 ):
     broadcast = await _require_owner(db, broadcast_id, user.id)
-    if payload.media_key and (
-        not payload.media_key.startswith(f"chat/{user.id}/") or ".." in payload.media_key
-    ):
+    if payload.media_key and (not payload.media_key.startswith(f"chat/{user.id}/") or ".." in payload.media_key):
         raise AppError(403, "INVALID_MEDIA_KEY", "You can only attach files uploaded to your own chat storage.")
     if payload.message_type != "text" and not _storage_is_configured():
         raise AppError(503, "STORAGE_NOT_CONFIGURED", "Broadcast media storage is not configured.")
@@ -592,13 +568,7 @@ async def get_broadcast_detail(
             )
             .where(BroadcastMessage.sent_at.is_not(None))
         )
-    messages = list(
-        (
-            await db.execute(
-                message_statement.order_by(BroadcastMessage.created_at.desc()).limit(50)
-            )
-        ).scalars()
-    )
+    messages = list((await db.execute(message_statement.order_by(BroadcastMessage.created_at.desc()).limit(50))).scalars())
     muted_at = next((recipient.muted_at for recipient, _ in recipients if recipient.user_id == user.id), None)
     return {
         "id": broadcast.id,

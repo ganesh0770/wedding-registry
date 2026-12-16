@@ -42,9 +42,10 @@ def test_multipart_parts_must_be_contiguous_and_ordered() -> None:
 
 
 def test_summary_response_requires_summary_and_string_action_items() -> None:
-    assert _parse_summary_response(
-        '{"summary":"Discussed venue options.","action_items":["Compare quotes"]}'
-    ) == ("Discussed venue options.", ["Compare quotes"])
+    assert _parse_summary_response('{"summary":"Discussed venue options.","action_items":["Compare quotes"]}') == (
+        "Discussed venue options.",
+        ["Compare quotes"],
+    )
 
     with pytest.raises(RuntimeError, match="SUMMARY_INVALID_RESPONSE"):
         _parse_summary_response('{"summary":"Notes","action_items":[{"owner":"Alex"}]}')

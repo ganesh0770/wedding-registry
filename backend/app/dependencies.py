@@ -83,14 +83,10 @@ async def get_current_user(
                 conversation_id = uuid.UUID(parts[5])
             except ValueError:
                 conversation_id = None
-            allowed = allowed or (
-                conversation_id == access.conversation_id
-                and parts[6] == "messages"
-                and method in {"GET", "POST"}
-            ) or (
-                conversation_id == access.conversation_id
-                and parts[6] == "read"
-                and method == "POST"
+            allowed = (
+                allowed
+                or (conversation_id == access.conversation_id and parts[6] == "messages" and method in {"GET", "POST"})
+                or (conversation_id == access.conversation_id and parts[6] == "read" and method == "POST")
             )
         if len(parts) == 9 and parts[1:5] == ["api", "v1", "chat", "conversations"]:
             try:
@@ -98,15 +94,11 @@ async def get_current_user(
             except ValueError:
                 conversation_id = None
             allowed = allowed or (
-                conversation_id == access.conversation_id
-                and parts[6] == "messages"
-                and parts[8] == "transcribe"
-                and method == "POST"
+                conversation_id == access.conversation_id and parts[6] == "messages" and parts[8] == "transcribe" and method == "POST"
             )
-        if (
-            (len(parts) == 6 and method in {"PATCH", "DELETE"})
-            or (len(parts) == 7 and parts[6] == "restore" and method == "POST")
-        ) and parts[1:5] == ["api", "v1", "chat", "messages"]:
+        if ((len(parts) == 6 and method in {"PATCH", "DELETE"}) or (len(parts) == 7 and parts[6] == "restore" and method == "POST")) and parts[
+            1:5
+        ] == ["api", "v1", "chat", "messages"]:
             try:
                 message_id = uuid.UUID(parts[5])
             except ValueError:

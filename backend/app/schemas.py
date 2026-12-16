@@ -317,14 +317,7 @@ class PushSubscriptionRequest(StrictBase):
             "push.services.mozilla.com",
             "web.push.apple.com",
         } or hostname.endswith(".notify.windows.com")
-        if (
-            parsed.scheme != "https"
-            or not hostname
-            or parsed.username
-            or parsed.password
-            or parsed.port not in (None, 443)
-            or not allowed_host
-        ):
+        if parsed.scheme != "https" or not hostname or parsed.username or parsed.password or parsed.port not in (None, 443) or not allowed_host:
             raise ValueError("Push subscription endpoints must use a supported HTTPS push service.")
         return value
 
@@ -450,9 +443,7 @@ class MessageReactionRequest(StrictBase):
     @classmethod
     def validate_emoji(cls, value: str) -> str:
         if value != value.strip() or not any(
-            unicodedata.category(character) in {"So", "Sk"}
-            or character in {"\u200d", "\ufe0f", "\u20e3"}
-            for character in value
+            unicodedata.category(character) in {"So", "Sk"} or character in {"\u200d", "\ufe0f", "\u20e3"} for character in value
         ):
             raise ValueError("Provide an emoji as a Unicode character, not a shortcode.")
         return value
@@ -481,9 +472,7 @@ class ChatMessageDTO(ResponseBase):
     sender_avatar_url: str | None
     sender_is_ai: bool = False
     content: str | None
-    message_type: Literal[
-        "text", "image", "file", "voice", "payment_request", "call", "missed_call", "rejected_call", "broadcast"
-    ]
+    message_type: Literal["text", "image", "file", "voice", "payment_request", "call", "missed_call", "rejected_call", "broadcast"]
     media_key: str | None
     media_filename: str | None
     media_content_type: str | None

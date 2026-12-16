@@ -31,9 +31,7 @@ _push_fanout_limit = asyncio.Semaphore(20)
 
 
 def is_admin(user: User, channel: Channel, membership: ChannelMember | None) -> bool:
-    return user.id == channel.owner_id or bool(
-        membership and not membership.is_banned and membership.role in ("owner", "admin")
-    )
+    return user.id == channel.owner_id or bool(membership and not membership.is_banned and membership.role in ("owner", "admin"))
 
 
 def can_post(user: User, channel: Channel, membership: ChannelMember | None) -> bool:
@@ -138,9 +136,7 @@ async def _channel_dtos(db: AsyncSession, user: User, rows: list[tuple[Channel, 
 async def _slug_for_name(db: AsyncSession, name: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:120] or "channel"
     candidate = slug
-    while (
-        await db.execute(select(Channel.id).where(Channel.slug == candidate).limit(1))
-    ).scalar_one_or_none():
+    while (await db.execute(select(Channel.id).where(Channel.slug == candidate).limit(1))).scalar_one_or_none():
         candidate = f"{slug[:120]}-{uuid.uuid4().hex[:8]}"
     return candidate
 
@@ -276,9 +272,7 @@ async def list_channels(
     cleaned_query = query.strip()
     if cleaned_query:
         pattern = f"%{cleaned_query}%"
-        statement = statement.where(
-            or_(Channel.name.ilike(pattern), Channel.slug.ilike(pattern), Channel.description.ilike(pattern))
-        )
+        statement = statement.where(or_(Channel.name.ilike(pattern), Channel.slug.ilike(pattern), Channel.description.ilike(pattern)))
     if sort == "popular":
         statement = statement.order_by(subscriber_count.desc(), Channel.created_at.desc())
     else:
@@ -433,9 +427,7 @@ async def list_channel_posts(
     )
     if before:
         statement = statement.where(ChannelPost.created_at < before)
-    rows = (
-        await db.execute(statement.order_by(ChannelPost.created_at.desc(), ChannelPost.id.desc()).limit(limit))
-    ).all()
+    rows = (await db.execute(statement.order_by(ChannelPost.created_at.desc(), ChannelPost.id.desc()).limit(limit))).all()
     return [_post_dto(post, sender) for post, sender in reversed(rows)]
 
 
@@ -475,9 +467,7 @@ async def create_channel_post(
     membership = await _require_member(db, channel_id, user.id)
     if not can_post(user, channel, membership):
         raise AppError(403, "CHANNEL_ADMIN_REQUIRED", "Only channel admins can publish posts.")
-    if payload.media_key and (
-        not payload.media_key.startswith(f"chat/{user.id}/") or ".." in payload.media_key
-    ):
+    if payload.media_key and (not payload.media_key.startswith(f"chat/{user.id}/") or ".." in payload.media_key):
         raise AppError(403, "INVALID_MEDIA_KEY", "You can only attach files uploaded to your own chat storage.")
     if payload.parent_post_id:
         parent = await db.get(ChannelPost, payload.parent_post_id)

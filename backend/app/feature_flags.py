@@ -22,8 +22,11 @@ async def is_feature_enabled(
         return True
     if user_id is None:
         return False
-    bucket = int.from_bytes(
-        hashlib.sha256(f"{key}:{flag.scope}:{user_id}".encode()).digest()[:4],
-        "big",
-    ) % 100
+    bucket = (
+        int.from_bytes(
+            hashlib.sha256(f"{key}:{flag.scope}:{user_id}".encode()).digest()[:4],
+            "big",
+        )
+        % 100
+    )
     return bucket < flag.rollout_percent

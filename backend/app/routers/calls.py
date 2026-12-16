@@ -65,21 +65,9 @@ def _mark_interrupted_jobs_failed(
 
 async def recover_interrupted_call_jobs() -> None:
     async with AsyncSessionLocal() as db:
-        recordings = (
-            await db.execute(
-                select(CallRecording).where(CallRecording.status.in_(("recording", "processing")))
-            )
-        ).scalars().all()
-        transcripts = (
-            await db.execute(
-                select(CallTranscript).where(CallTranscript.status.in_(("pending", "processing")))
-            )
-        ).scalars().all()
-        summaries = (
-            await db.execute(
-                select(CallSummary).where(CallSummary.status == "processing")
-            )
-        ).scalars().all()
+        recordings = (await db.execute(select(CallRecording).where(CallRecording.status.in_(("recording", "processing"))))).scalars().all()
+        transcripts = (await db.execute(select(CallTranscript).where(CallTranscript.status.in_(("pending", "processing"))))).scalars().all()
+        summaries = (await db.execute(select(CallSummary).where(CallSummary.status == "processing"))).scalars().all()
         if not recordings and not transcripts and not summaries:
             return
         incomplete_uploads = [recording for recording in recordings if recording.status == "recording"]
@@ -138,11 +126,7 @@ async def _load_call(
 
     participant_ids = list(
         (
-            await db.execute(
-                select(ConversationParticipant.user_id).where(
-                    ConversationParticipant.conversation_id == message.conversation_id
-                )
-            )
+            await db.execute(select(ConversationParticipant.user_id).where(ConversationParticipant.conversation_id == message.conversation_id))
         ).scalars()
     )
     if user_id not in participant_ids:
@@ -165,12 +149,10 @@ async def _send_call_event(call_message_id: uuid.UUID, event: dict) -> None:
         if message is None:
             return
         recipients = (
-            await db.execute(
-                select(ConversationParticipant.user_id).where(
-                    ConversationParticipant.conversation_id == message.conversation_id
-                )
-            )
-        ).scalars().all()
+            (await db.execute(select(ConversationParticipant.user_id).where(ConversationParticipant.conversation_id == message.conversation_id)))
+            .scalars()
+            .all()
+        )
     await asyncio.gather(*(connection_manager.send_to_user(user_id, event) for user_id in recipients))
 
 
@@ -228,9 +210,7 @@ async def set_recording_consent(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    message, participant_ids, details = await _load_call(
-        db, call_id, user.id, active_only=True, lock=True
-    )
+    message, participant_ids, details = await _load_call(db, call_id, user.id, active_only=True, lock=True)
     consent = await db.get(CallConsent, (call_id, user.id))
     now = datetime.now(UTC)
     if consent is None:
@@ -249,9 +229,7 @@ async def set_recording_consent(
         details["recording_requested_by"] = str(user.id)
         message.content = json.dumps(details)
 
-    consents = (
-        await db.execute(select(CallConsent).where(CallConsent.call_message_id == call_id))
-    ).scalars().all()
+    consents = (await db.execute(select(CallConsent).where(CallConsent.call_message_id == call_id))).scalars().all()
     consented_ids = _consented_user_ids(consents)
     all_consented = set(participant_ids) == consented_ids
     requester_id = details.get("recording_requested_by")
@@ -316,28 +294,26 @@ async def start_recording(
     ):
         raise AppError(422, "UNSUPPORTED_RECORDING_FORMAT", "Use a supported WebM or MP4 recording format.")
 
-    message, participant_ids, details = await _load_call(
-        db, call_id, user.id, active_only=True, lock=True
-    )
+    message, participant_ids, details = await _load_call(db, call_id, user.id, active_only=True, lock=True)
     consents = (
-        await db.execute(
-            select(CallConsent).where(
-                CallConsent.call_message_id == call_id,
-                CallConsent.granted_at.is_not(None),
-                CallConsent.revoked_at.is_(None),
+        (
+            await db.execute(
+                select(CallConsent).where(
+                    CallConsent.call_message_id == call_id,
+                    CallConsent.granted_at.is_not(None),
+                    CallConsent.revoked_at.is_(None),
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     consented_ids = _consented_user_ids(consents)
     if consented_ids != set(participant_ids):
         raise AppError(403, "RECORDING_CONSENT_REQUIRED", "Both call participants must consent before recording.")
     if details.get("recording_requested_by") != str(user.id):
         raise AppError(403, "RECORDING_REQUESTER_REQUIRED", "Only the participant who requested recording can start it.")
-    active = (
-        await db.execute(
-            select(CallRecording).where(CallRecording.active_call_message_id == call_id)
-        )
-    ).scalar_one_or_none()
+    active = (await db.execute(select(CallRecording).where(CallRecording.active_call_message_id == call_id))).scalar_one_or_none()
     if active is not None:
         raise AppError(409, "RECORDING_ALREADY_ACTIVE", "A recording is already in progress.")
 
@@ -346,8 +322,7 @@ async def start_recording(
     media_key = f"call-recordings/{call_id}/{recording_id}.{extension}"
     upload_id = await _create_multipart_upload(media_key, payload.content_type)
     consent_log = [
-        {"user_id": str(row.user_id), "granted_at": row.granted_at.isoformat()}
-        for row in sorted(consents, key=lambda item: str(item.user_id))
+        {"user_id": str(row.user_id), "granted_at": row.granted_at.isoformat()} for row in sorted(consents, key=lambda item: str(item.user_id))
     ]
     recording = CallRecording(
         id=recording_id,
@@ -412,12 +387,7 @@ async def get_recording_part_url(
 ):
     await _load_call(db, call_id, user.id)
     recording = await db.get(CallRecording, payload.recording_id)
-    if (
-        recording is None
-        or recording.call_message_id != call_id
-        or recording.recording_user_id != user.id
-        or recording.status != "recording"
-    ):
+    if recording is None or recording.call_message_id != call_id or recording.recording_user_id != user.id or recording.status != "recording":
         raise AppError(404, "RECORDING_NOT_FOUND", "The active recording upload was not found.")
     try:
         upload_url = await asyncio.to_thread(
@@ -444,13 +414,7 @@ async def stop_recording(
     db: AsyncSession = Depends(get_db),
 ):
     await _load_call(db, call_id, user.id)
-    recording = (
-        await db.execute(
-            select(CallRecording)
-            .where(CallRecording.id == payload.recording_id)
-            .with_for_update()
-        )
-    ).scalar_one_or_none()
+    recording = (await db.execute(select(CallRecording).where(CallRecording.id == payload.recording_id).with_for_update())).scalar_one_or_none()
     if recording is None or recording.call_message_id != call_id or recording.recording_user_id != user.id:
         raise AppError(404, "RECORDING_NOT_FOUND", "The active recording upload was not found.")
     if recording.status in {"processing", "ready", "transcription_failed"}:
@@ -526,12 +490,7 @@ async def abort_recording(
 ):
     await _load_call(db, call_id, user.id)
     recording = await db.get(CallRecording, payload.recording_id)
-    if (
-        recording is None
-        or recording.call_message_id != call_id
-        or recording.recording_user_id != user.id
-        or recording.status != "recording"
-    ):
+    if recording is None or recording.call_message_id != call_id or recording.recording_user_id != user.id or recording.status != "recording":
         raise AppError(404, "RECORDING_NOT_FOUND", "The active recording upload was not found.")
     recording.status = "upload_failed"
     recording.active_call_message_id = None
@@ -595,19 +554,9 @@ async def set_recording_favorite(
     return {"recording_id": recording.id, "is_favorite": recording.is_favorite}
 
 
-async def _recording_transcript_and_summary(
-    db: AsyncSession, recording: CallRecording
-) -> tuple[CallTranscript | None, CallSummary | None]:
-    transcript = (
-        await db.execute(
-            select(CallTranscript).where(CallTranscript.call_recording_id == recording.id)
-        )
-    ).scalar_one_or_none()
-    summary = (
-        await db.execute(
-            select(CallSummary).where(CallSummary.call_recording_id == recording.id)
-        )
-    ).scalar_one_or_none()
+async def _recording_transcript_and_summary(db: AsyncSession, recording: CallRecording) -> tuple[CallTranscript | None, CallSummary | None]:
+    transcript = (await db.execute(select(CallTranscript).where(CallTranscript.call_recording_id == recording.id))).scalar_one_or_none()
+    summary = (await db.execute(select(CallSummary).where(CallSummary.call_recording_id == recording.id))).scalar_one_or_none()
     return transcript, summary
 
 
@@ -851,9 +800,7 @@ async def _extract_transcription(media_key: str) -> tuple[list[dict], str, str |
                             "text": result["text"].strip(),
                         }
                     )
-        full_text = " ".join(
-            item["text"] for item in transcription_segments if item["text"]
-        ).strip()
+        full_text = " ".join(item["text"] for item in transcription_segments if item["text"]).strip()
         if not full_text:
             raise RuntimeError("TRANSCRIPTION_EMPTY")
         return transcription_segments, full_text, language
@@ -875,11 +822,7 @@ async def transcribe_recording(recording_id: uuid.UUID) -> None:
                 error_code = None
             call_message_id = recording.call_message_id
             media_key = recording.media_key
-            transcript = (
-                await db.execute(
-                    select(CallTranscript).where(CallTranscript.call_recording_id == recording_id)
-                )
-            ).scalar_one_or_none()
+            transcript = (await db.execute(select(CallTranscript).where(CallTranscript.call_recording_id == recording_id))).scalar_one_or_none()
             if transcript is None:
                 transcript = CallTranscript(
                     call_recording_id=recording_id,
@@ -918,11 +861,7 @@ async def transcribe_recording(recording_id: uuid.UUID) -> None:
 
         segments, full_text, language = await _extract_transcription(media_key)
         async with AsyncSessionLocal() as db:
-            transcript = (
-                await db.execute(
-                    select(CallTranscript).where(CallTranscript.call_recording_id == recording_id)
-                )
-            ).scalar_one()
+            transcript = (await db.execute(select(CallTranscript).where(CallTranscript.call_recording_id == recording_id))).scalar_one()
             recording = await db.get(CallRecording, recording_id)
             if recording is None or recording.deleted_at is not None:
                 return
@@ -952,11 +891,7 @@ async def transcribe_recording(recording_id: uuid.UUID) -> None:
             recording = await db.get(CallRecording, recording_id)
             if recording is not None:
                 recording.status = "transcription_failed"
-            transcript = (
-                await db.execute(
-                    select(CallTranscript).where(CallTranscript.call_recording_id == recording_id)
-                )
-            ).scalar_one_or_none()
+            transcript = (await db.execute(select(CallTranscript).where(CallTranscript.call_recording_id == recording_id))).scalar_one_or_none()
             if transcript is not None:
                 transcript.status = "failed"
                 transcript.error_code = error_code[:64]
@@ -989,11 +924,7 @@ def _parse_summary_response(value: str) -> tuple[str, list[str]]:
 
 
 def _consented_user_ids(consents: list[CallConsent]) -> set[uuid.UUID]:
-    return {
-        row.user_id
-        for row in consents
-        if row.granted_at is not None and row.revoked_at is None
-    }
+    return {row.user_id for row in consents if row.granted_at is not None and row.revoked_at is None}
 
 
 def _ordered_upload_parts(parts: list[RecordingPart]) -> list[dict[str, object]]:
@@ -1019,11 +950,7 @@ async def generate_call_summary(recording_id: uuid.UUID) -> None:
                     )
                 )
             ).scalar_one_or_none()
-            summary = (
-                await db.execute(
-                    select(CallSummary).where(CallSummary.call_recording_id == recording_id)
-                )
-            ).scalar_one_or_none()
+            summary = (await db.execute(select(CallSummary).where(CallSummary.call_recording_id == recording_id))).scalar_one_or_none()
             if transcript is None or not transcript.full_text or summary is None:
                 return
             text = transcript.full_text[:80_000]
@@ -1037,12 +964,12 @@ async def generate_call_summary(recording_id: uuid.UUID) -> None:
             message = await db.get(Message, call_message_id)
             conversation_id = message.conversation_id if message else None
             recipients = (
-                await db.execute(
-                    select(ConversationParticipant.user_id).where(
-                        ConversationParticipant.conversation_id == conversation_id
-                    )
-                )
-            ).scalars().all() if conversation_id else []
+                (await db.execute(select(ConversationParticipant.user_id).where(ConversationParticipant.conversation_id == conversation_id)))
+                .scalars()
+                .all()
+                if conversation_id
+                else []
+            )
         prompt = (
             "Create concise meeting notes from the call transcript. Return only valid JSON with "
             'exactly these keys: {"summary": string, "action_items": string[]}. '
@@ -1064,11 +991,7 @@ async def generate_call_summary(recording_id: uuid.UUID) -> None:
             await asyncio.gather(*(connection_manager.send_to_user(user_id, event) for user_id in recipients))
         summary_text, action_items = _parse_summary_response(raw_response)
         async with AsyncSessionLocal() as db:
-            summary = (
-                await db.execute(
-                    select(CallSummary).where(CallSummary.call_recording_id == recording_id)
-                )
-            ).scalar_one()
+            summary = (await db.execute(select(CallSummary).where(CallSummary.call_recording_id == recording_id))).scalar_one()
             summary.summary_text = summary_text
             summary.action_items = action_items
             summary.status = "ready"
@@ -1089,11 +1012,7 @@ async def generate_call_summary(recording_id: uuid.UUID) -> None:
         logger.exception("Call summary generation failed.")
         error_code = str(error) if str(error).isupper() else "SUMMARY_FAILED"
         async with AsyncSessionLocal() as db:
-            summary = (
-                await db.execute(
-                    select(CallSummary).where(CallSummary.call_recording_id == recording_id)
-                )
-            ).scalar_one_or_none()
+            summary = (await db.execute(select(CallSummary).where(CallSummary.call_recording_id == recording_id))).scalar_one_or_none()
             if summary is not None:
                 summary.status = "failed"
                 summary.error_code = error_code[:64]
@@ -1114,16 +1033,20 @@ async def run_recording_retention_once() -> None:
     now = datetime.now(UTC)
     async with AsyncSessionLocal() as db:
         stale_uploads = (
-            await db.execute(
-                select(CallRecording)
-                .where(
-                    CallRecording.status == "recording",
-                    CallRecording.created_at < now - timedelta(hours=24),
+            (
+                await db.execute(
+                    select(CallRecording)
+                    .where(
+                        CallRecording.status == "recording",
+                        CallRecording.created_at < now - timedelta(hours=24),
+                    )
+                    .limit(100)
+                    .with_for_update(skip_locked=True)
                 )
-                .limit(100)
-                .with_for_update(skip_locked=True)
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         for recording in stale_uploads:
             recording.status = "upload_failed"
             recording.active_call_message_id = None
@@ -1133,18 +1056,21 @@ async def run_recording_retention_once() -> None:
 
     async with AsyncSessionLocal() as db:
         expired = (
-            await db.execute(
-                select(CallRecording)
-                .where(
-                    CallRecording.deleted_at.is_(None),
-                    CallRecording.is_favorite.is_(False),
-                    CallRecording.created_at
-                    < now - timedelta(days=settings.RECORDING_RETENTION_DAYS),
+            (
+                await db.execute(
+                    select(CallRecording)
+                    .where(
+                        CallRecording.deleted_at.is_(None),
+                        CallRecording.is_favorite.is_(False),
+                        CallRecording.created_at < now - timedelta(days=settings.RECORDING_RETENTION_DAYS),
+                    )
+                    .limit(100)
+                    .with_for_update(skip_locked=True)
                 )
-                .limit(100)
-                .with_for_update(skip_locked=True)
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         for recording in expired:
             recording.deleted_at = now
             recording.purge_after = now + timedelta(days=RETENTION_GRACE_DAYS)
@@ -1154,16 +1080,20 @@ async def run_recording_retention_once() -> None:
         return
     async with AsyncSessionLocal() as db:
         ready_to_purge = (
-            await db.execute(
-                select(CallRecording)
-                .where(
-                    CallRecording.deleted_at.is_not(None),
-                    CallRecording.purge_after <= now,
+            (
+                await db.execute(
+                    select(CallRecording)
+                    .where(
+                        CallRecording.deleted_at.is_not(None),
+                        CallRecording.purge_after <= now,
+                    )
+                    .limit(100)
+                    .with_for_update(skip_locked=True)
                 )
-                .limit(100)
-                .with_for_update(skip_locked=True)
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         for recording in ready_to_purge:
             try:
                 await asyncio.to_thread(

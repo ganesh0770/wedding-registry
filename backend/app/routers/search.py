@@ -53,10 +53,12 @@ def _message_conditions(
     conditions = [
         ConversationParticipant.user_id == user_id,
         Message.deleted_at.is_(None),
-        ~select(MessageHidden.message_id).where(
+        ~select(MessageHidden.message_id)
+        .where(
             MessageHidden.message_id == Message.id,
             MessageHidden.user_id == user_id,
-        ).exists(),
+        )
+        .exists(),
         Message.search_vector.op("@@")(ts_query),
     ]
     if conversation_id:
@@ -113,9 +115,7 @@ async def _search_chat_messages(
                 ConversationParticipant.user_id == user.id,
             ),
         )
-        .where(
-            *_message_conditions(user.id, ts_query, conversation_id, sender_id, from_date, to_date)
-        )
+        .where(*_message_conditions(user.id, ts_query, conversation_id, sender_id, from_date, to_date))
         .order_by(func.ts_rank(Message.search_vector, ts_query).desc(), Message.created_at.desc(), Message.id.desc())
         .limit(fetch_limit)
     )
@@ -141,10 +141,12 @@ async def _search_chat_messages(
     transcript_conditions = [
         ConversationParticipant.user_id == user.id,
         Message.deleted_at.is_(None),
-        ~select(MessageHidden.message_id).where(
+        ~select(MessageHidden.message_id)
+        .where(
             MessageHidden.message_id == Message.id,
             MessageHidden.user_id == user.id,
-        ).exists(),
+        )
+        .exists(),
         CallRecording.deleted_at.is_(None),
         CallTranscript.status == "ready",
         CallTranscript.search_vector.op("@@")(ts_query),
@@ -287,13 +289,9 @@ async def _run_search(
 ) -> list[dict[str, Any]]:
     q = _validate_search(query, from_date, to_date)
     fetch_limit = limit + offset
-    results = await _search_chat_messages(
-        db, user, q, conversation_id, sender_id, from_date, to_date, fetch_limit
-    )
+    results = await _search_chat_messages(db, user, q, conversation_id, sender_id, from_date, to_date, fetch_limit)
     if include_channels and conversation_id is None:
-        results.extend(
-            await _search_channel_posts(db, user, q, sender_id, from_date, to_date, fetch_limit)
-        )
+        results.extend(await _search_channel_posts(db, user, q, sender_id, from_date, to_date, fetch_limit))
     results.sort(
         key=lambda item: (
             item[1],
@@ -319,9 +317,7 @@ async def search_messages(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    return await _run_search(
-        db, user, q, conversation_id, sender_id, from_date, to_date, limit, offset, False
-    )
+    return await _run_search(db, user, q, conversation_id, sender_id, from_date, to_date, limit, offset, False)
 
 
 @router.get("/global", response_model=list[SearchResultDTO])
@@ -338,6 +334,4 @@ async def search_global(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    return await _run_search(
-        db, user, q, conversation_id, sender_id, from_date, to_date, limit, offset, True
-    )
+    return await _run_search(db, user, q, conversation_id, sender_id, from_date, to_date, limit, offset, True)

@@ -58,9 +58,7 @@ from app.security import ACCESS_COOKIE_NAME, decode_access_token
 router = APIRouter(prefix="/chat", tags=["chat"])
 websocket_router = APIRouter(prefix="/chat", tags=["chat"])
 logger = logging.getLogger(__name__)
-AI_FALLBACK_RESPONSE = (
-    "I'm here to help with your EverGift registry. Add an OPENAI_API_KEY to enable tailored answers."
-)
+AI_FALLBACK_RESPONSE = "I'm here to help with your EverGift registry. Add an OPENAI_API_KEY to enable tailored answers."
 
 
 def _storage_is_configured() -> bool:
@@ -109,13 +107,10 @@ def _safe_filename(filename: str) -> str:
 
 async def _build_ai_context(db: AsyncSession, user_id: uuid.UUID) -> str:
     weddings = (
-        await db.execute(
-            select(WeddingEvent)
-            .where(WeddingEvent.owner_id == user_id)
-            .order_by(WeddingEvent.created_at.desc())
-            .limit(25)
-        )
-    ).scalars().all()
+        (await db.execute(select(WeddingEvent).where(WeddingEvent.owner_id == user_id).order_by(WeddingEvent.created_at.desc()).limit(25)))
+        .scalars()
+        .all()
+    )
     gift_counts = await db.execute(
         select(
             GiftItem.wedding_id,
@@ -126,9 +121,7 @@ async def _build_ai_context(db: AsyncSession, user_id: uuid.UUID) -> str:
         .where(WeddingEvent.owner_id == user_id)
         .group_by(GiftItem.wedding_id)
     )
-    counts_by_wedding = {
-        wedding_id: (total_count, claimed_count) for wedding_id, total_count, claimed_count in gift_counts
-    }
+    counts_by_wedding = {wedding_id: (total_count, claimed_count) for wedding_id, total_count, claimed_count in gift_counts}
     if not weddings:
         snapshot = "No wedding registries are set up yet."
     else:
@@ -136,9 +129,7 @@ async def _build_ai_context(db: AsyncSession, user_id: uuid.UUID) -> str:
         for wedding in weddings:
             total, claimed = counts_by_wedding.get(wedding.id, (0, 0))
             wedding_date = wedding.wedding_date.isoformat() if wedding.wedding_date else "not set"
-            snapshot_lines.append(
-                f"- {wedding.couple_names}: date {wedding_date}; {total} gifts, {claimed} claimed."
-            )
+            snapshot_lines.append(f"- {wedding.couple_names}: date {wedding_date}; {total} gifts, {claimed} claimed.")
         snapshot = "\n".join(snapshot_lines)
     return (
         "You are the EverGift registry concierge. Answer clearly and warmly. Use the private registry "
@@ -249,12 +240,10 @@ async def _generate_ai_reply(conversation_id: uuid.UUID, requester_id: uuid.UUID
     try:
         async with AsyncSessionLocal() as db:
             participant_ids = (
-                await db.execute(
-                    select(ConversationParticipant.user_id).where(
-                        ConversationParticipant.conversation_id == conversation_id
-                    )
-                )
-            ).scalars().all()
+                (await db.execute(select(ConversationParticipant.user_id).where(ConversationParticipant.conversation_id == conversation_id)))
+                .scalars()
+                .all()
+            )
             ai_result = await db.execute(
                 select(User)
                 .join(ConversationParticipant, ConversationParticipant.user_id == User.id)
@@ -275,17 +264,21 @@ async def _generate_ai_reply(conversation_id: uuid.UUID, requester_id: uuid.UUID
             )
             system_prompt = await _build_ai_context(db, requester_id)
             history = (
-                await db.execute(
-                    select(Message)
-                    .where(
-                        Message.conversation_id == conversation_id,
-                        Message.deleted_at.is_(None),
-                        Message.message_type == "text",
+                (
+                    await db.execute(
+                        select(Message)
+                        .where(
+                            Message.conversation_id == conversation_id,
+                            Message.deleted_at.is_(None),
+                            Message.message_type == "text",
+                        )
+                        .order_by(Message.created_at.desc(), Message.id.desc())
+                        .limit(30)
                     )
-                    .order_by(Message.created_at.desc(), Message.id.desc())
-                    .limit(30)
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             openai_messages = [{"role": "system", "content": system_prompt}]
             for message in reversed(history):
                 role = "assistant" if message.sender_id == ai_user.id else "user"
@@ -315,9 +308,7 @@ async def _generate_ai_reply(conversation_id: uuid.UUID, requester_id: uuid.UUID
             db.add(ai_message)
             await db.flush()
             db.add_all(
-                MessageReceipt(message_id=ai_message.id, user_id=participant_id)
-                for participant_id in participant_ids
-                if participant_id != ai_user.id
+                MessageReceipt(message_id=ai_message.id, user_id=participant_id) for participant_id in participant_ids if participant_id != ai_user.id
             )
             await db.commit()
             await db.refresh(ai_message)
@@ -348,11 +339,7 @@ async def _on_last_disconnect(user_id: uuid.UUID) -> None:
     async with AsyncSessionLocal() as db:
         user = await db.get(User, user_id)
         await db.execute(update(User).where(User.id == user_id).values(last_seen_at=last_seen_at))
-        guest_access = (
-            await db.get(WorkspaceGuestAccess, user_id)
-            if user and user.is_workspace_guest
-            else None
-        )
+        guest_access = await db.get(WorkspaceGuestAccess, user_id) if user and user.is_workspace_guest else None
         guest_peers = (
             list(
                 (
@@ -453,38 +440,46 @@ async def _message_dtos(
     messages = [message for message, _ in rows]
     reply_ids = {message.reply_to_message_id for message in messages if message.reply_to_message_id}
     reply_rows = (
-        await db.execute(
-            select(Message, User)
-            .join(User, User.id == Message.sender_id)
-            .where(Message.id.in_(reply_ids))
-            .where(~select(MessageHidden.message_id).where(
-                MessageHidden.message_id == Message.id,
-                MessageHidden.user_id == viewer_id,
-            ).exists())
-        )
-    ).all() if reply_ids else []
-    reply_by_id: dict[uuid.UUID, tuple[Message, User]] = {
-        parent.id: (parent, sender) for parent, sender in reply_rows
-    }
+        (
+            await db.execute(
+                select(Message, User)
+                .join(User, User.id == Message.sender_id)
+                .where(Message.id.in_(reply_ids))
+                .where(
+                    ~select(MessageHidden.message_id)
+                    .where(
+                        MessageHidden.message_id == Message.id,
+                        MessageHidden.user_id == viewer_id,
+                    )
+                    .exists()
+                )
+            )
+        ).all()
+        if reply_ids
+        else []
+    )
+    reply_by_id: dict[uuid.UUID, tuple[Message, User]] = {parent.id: (parent, sender) for parent, sender in reply_rows}
 
     visible_message_ids = [message.id for message in messages if message.deleted_at is None]
     reaction_rows = (
-        await db.execute(
-            select(
-                MessageReaction.message_id,
-                MessageReaction.emoji,
-                func.count(MessageReaction.user_id).label("count"),
-                func.bool_or(MessageReaction.user_id == viewer_id).label("user_reacted"),
+        (
+            await db.execute(
+                select(
+                    MessageReaction.message_id,
+                    MessageReaction.emoji,
+                    func.count(MessageReaction.user_id).label("count"),
+                    func.bool_or(MessageReaction.user_id == viewer_id).label("user_reacted"),
+                )
+                .where(MessageReaction.message_id.in_(visible_message_ids))
+                .group_by(MessageReaction.message_id, MessageReaction.emoji)
             )
-            .where(MessageReaction.message_id.in_(visible_message_ids))
-            .group_by(MessageReaction.message_id, MessageReaction.emoji)
-        )
-    ).all() if visible_message_ids else []
+        ).all()
+        if visible_message_ids
+        else []
+    )
     reactions_by_message: dict[uuid.UUID, list[MessageReactionGroupDTO]] = defaultdict(list)
     for message_id, emoji, count, user_reacted in reaction_rows:
-        reactions_by_message[message_id].append(
-            MessageReactionGroupDTO(emoji=emoji, count=count, user_reacted=user_reacted)
-        )
+        reactions_by_message[message_id].append(MessageReactionGroupDTO(emoji=emoji, count=count, user_reacted=user_reacted))
 
     dtos: list[ChatMessageDTO] = []
     for message, sender in rows:
@@ -506,12 +501,7 @@ async def _message_dtos(
             else:
                 snippet = parent.content or "Message"
             thumbnail_url = None
-            if (
-                not is_deleted
-                and parent.media_key
-                and (parent.media_content_type or "").startswith("image/")
-                and _storage_is_configured()
-            ):
+            if not is_deleted and parent.media_key and (parent.media_content_type or "").startswith("image/") and _storage_is_configured():
                 thumbnail_url = _presigned_media_url(parent.media_key)
             reply_to = ReplyPreviewDTO(
                 id=parent.id,
@@ -540,20 +530,12 @@ async def _resolve_reply_target(
     if reply_to_message_id is None:
         return None
     parent = await db.get(Message, reply_to_message_id)
-    if (
-        parent is None
-        or parent.conversation_id != conversation_id
-        or parent.deleted_at is not None
-    ):
+    if parent is None or parent.conversation_id != conversation_id or parent.deleted_at is not None:
         raise AppError(404, "REPLY_TARGET_NOT_FOUND", "This message cannot be replied to.")
     target_id = parent.reply_to_message_id or parent.id
     if target_id != parent.id:
         root = await db.get(Message, target_id)
-        if (
-            root is None
-            or root.conversation_id != conversation_id
-            or root.deleted_at is not None
-        ):
+        if root is None or root.conversation_id != conversation_id or root.deleted_at is not None:
             raise AppError(404, "REPLY_TARGET_NOT_FOUND", "This message cannot be replied to.")
     return target_id
 
@@ -604,10 +586,7 @@ async def _reaction_groups(
             .order_by(MessageReaction.emoji)
         )
     ).all()
-    return [
-        MessageReactionGroupDTO(emoji=emoji, count=count, user_reacted=user_reacted)
-        for emoji, count, user_reacted in rows
-    ]
+    return [MessageReactionGroupDTO(emoji=emoji, count=count, user_reacted=user_reacted) for emoji, count, user_reacted in rows]
 
 
 async def _toggle_message_reaction(
@@ -644,19 +623,11 @@ async def _broadcast_message_reactions(
     action: str,
 ) -> None:
     participant_ids = (
-        await db.execute(
-            select(ConversationParticipant.user_id).where(
-                ConversationParticipant.conversation_id == message.conversation_id
-            )
-        )
-    ).scalars().all()
-    reaction_rows = (
-        await db.execute(
-            select(MessageReaction.emoji, MessageReaction.user_id).where(
-                MessageReaction.message_id == message.id
-            )
-        )
-    ).all()
+        (await db.execute(select(ConversationParticipant.user_id).where(ConversationParticipant.conversation_id == message.conversation_id)))
+        .scalars()
+        .all()
+    )
+    reaction_rows = (await db.execute(select(MessageReaction.emoji, MessageReaction.user_id).where(MessageReaction.message_id == message.id))).all()
     users_by_emoji: dict[str, set[uuid.UUID]] = defaultdict(set)
     for reaction_emoji, reaction_user_id in reaction_rows:
         users_by_emoji[reaction_emoji].add(reaction_user_id)
@@ -686,12 +657,8 @@ async def _broadcast_message_event(
     payload: dict,
 ) -> None:
     participant_ids = (
-        await db.execute(
-            select(ConversationParticipant.user_id).where(
-                ConversationParticipant.conversation_id == conversation_id
-            )
-        )
-    ).scalars().all()
+        (await db.execute(select(ConversationParticipant.user_id).where(ConversationParticipant.conversation_id == conversation_id))).scalars().all()
+    )
     for participant_id in participant_ids:
         await connection_manager.send_to_user(participant_id, payload)
 
@@ -700,14 +667,18 @@ async def purge_expired_message_backups_once() -> None:
     now = datetime.now(UTC)
     async with AsyncSessionLocal() as db:
         backups = (
-            await db.execute(
-                select(MessageDeletionBackup)
-                .where(MessageDeletionBackup.expires_at <= now)
-                .order_by(MessageDeletionBackup.expires_at)
-                .limit(100)
-                .with_for_update(skip_locked=True)
+            (
+                await db.execute(
+                    select(MessageDeletionBackup)
+                    .where(MessageDeletionBackup.expires_at <= now)
+                    .order_by(MessageDeletionBackup.expires_at)
+                    .limit(100)
+                    .with_for_update(skip_locked=True)
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         for backup in backups:
             media_key = backup.payload.get("media_key")
             if media_key:
@@ -786,11 +757,7 @@ async def _persist_call_history(
         "message": dto.model_dump(mode="json"),
     }
     participant_ids = (
-        await db.execute(
-            select(ConversationParticipant.user_id).where(
-                ConversationParticipant.conversation_id == call.conversation_id
-            )
-        )
+        await db.execute(select(ConversationParticipant.user_id).where(ConversationParticipant.conversation_id == call.conversation_id))
     ).scalars()
     for participant_id in participant_ids:
         await connection_manager.send_to_user(participant_id, event)
@@ -818,11 +785,7 @@ async def _handle_call_signal(websocket: WebSocket, user_id: uuid.UUID, event: d
                 return
             participant_ids = set(
                 (
-                    await db.execute(
-                        select(ConversationParticipant.user_id).where(
-                            ConversationParticipant.conversation_id == conversation_id
-                        )
-                    )
+                    await db.execute(select(ConversationParticipant.user_id).where(ConversationParticipant.conversation_id == conversation_id))
                 ).scalars()
             )
             caller = await db.get(User, user_id)
@@ -839,11 +802,7 @@ async def _handle_call_signal(websocket: WebSocket, user_id: uuid.UUID, event: d
             )
             async with call_state_lock:
                 now = datetime.now(UTC)
-                expired_calls = [
-                    key
-                    for key, active_call in active_calls.items()
-                    if (now - active_call.created_at).total_seconds() > 300
-                ]
+                expired_calls = [key for key, active_call in active_calls.items() if (now - active_call.created_at).total_seconds() > 300]
                 for key in expired_calls:
                     active_calls.pop(key, None)
                 if call_id in active_calls:
@@ -883,9 +842,7 @@ async def _handle_call_signal(websocket: WebSocket, user_id: uuid.UUID, event: d
                 "media": media,
                 "offer": offer,
             }
-            if not connection_manager.is_online(callee_id) or not await connection_manager.send_to_user(
-                callee_id, offer_event
-            ):
+            if not connection_manager.is_online(callee_id) or not await connection_manager.send_to_user(callee_id, offer_event):
                 async with call_state_lock:
                     active_calls.pop(call_id, None)
                 await _persist_call_history(db, call, "missed_call")
@@ -1017,10 +974,14 @@ async def _require_membership(db: AsyncSession, conversation_id: uuid.UUID, user
 
 
 def _not_hidden_for_user(user_id: uuid.UUID):
-    return ~select(MessageHidden.message_id).where(
-        MessageHidden.message_id == Message.id,
-        MessageHidden.user_id == user_id,
-    ).exists()
+    return (
+        ~select(MessageHidden.message_id)
+        .where(
+            MessageHidden.message_id == Message.id,
+            MessageHidden.user_id == user_id,
+        )
+        .exists()
+    )
 
 
 async def _list_conversations(db: AsyncSession, user_id: uuid.UUID) -> list[ChatConversationDTO]:
@@ -1075,10 +1036,7 @@ async def _list_conversations(db: AsyncSession, user_id: uuid.UUID) -> list[Chat
     )
     last_message_rows = message_rows.all()
     last_message_dtos = await _message_dtos(db, last_message_rows, user_id)
-    last_message_by_conversation = {
-        message.conversation_id: dto
-        for (message, _), dto in zip(last_message_rows, last_message_dtos, strict=True)
-    }
+    last_message_by_conversation = {message.conversation_id: dto for (message, _), dto in zip(last_message_rows, last_message_dtos, strict=True)}
 
     unread_rows = await db.execute(
         select(ConversationParticipant.conversation_id, func.count(Message.id))
@@ -1188,12 +1146,8 @@ async def start_ai_conversation(
     if ai_user is None:
         raise AppError(503, "AI_UNAVAILABLE", "EverGift Assistant is not available.")
 
-    peer_conversation_ids = select(ConversationParticipant.conversation_id).where(
-        ConversationParticipant.user_id == ai_user.id
-    )
-    own_conversation_ids = select(ConversationParticipant.conversation_id).where(
-        ConversationParticipant.user_id == user.id
-    )
+    peer_conversation_ids = select(ConversationParticipant.conversation_id).where(ConversationParticipant.user_id == ai_user.id)
+    own_conversation_ids = select(ConversationParticipant.conversation_id).where(ConversationParticipant.user_id == user.id)
     existing = await db.execute(
         select(Conversation.id)
         .where(
@@ -1232,26 +1186,13 @@ async def _ensure_direct_conversation(
     second_user_id: uuid.UUID,
 ) -> tuple[uuid.UUID, bool]:
     participant_ids = sorted({first_user_id, second_user_id})
-    await db.execute(
-        select(User.id)
-        .where(User.id.in_(participant_ids))
-        .order_by(User.id)
-        .with_for_update()
-    )
+    await db.execute(select(User.id).where(User.id.in_(participant_ids)).order_by(User.id).with_for_update())
     existing = await db.execute(
         select(Conversation.id)
         .where(
             Conversation.is_group.is_(False),
-            Conversation.id.in_(
-                select(ConversationParticipant.conversation_id).where(
-                    ConversationParticipant.user_id == first_user_id
-                )
-            ),
-            Conversation.id.in_(
-                select(ConversationParticipant.conversation_id).where(
-                    ConversationParticipant.user_id == second_user_id
-                )
-            ),
+            Conversation.id.in_(select(ConversationParticipant.conversation_id).where(ConversationParticipant.user_id == first_user_id)),
+            Conversation.id.in_(select(ConversationParticipant.conversation_id).where(ConversationParticipant.user_id == second_user_id)),
         )
         .order_by(Conversation.created_at)
         .limit(1)
@@ -1355,9 +1296,7 @@ async def add_conversation_participant(
         raise AppError(404, "PARTICIPANT_NOT_FOUND", "This user could not be found.")
 
     participant_count = await db.scalar(
-        select(func.count())
-        .select_from(ConversationParticipant)
-        .where(ConversationParticipant.conversation_id == conversation_id)
+        select(func.count()).select_from(ConversationParticipant).where(ConversationParticipant.conversation_id == conversation_id)
     )
     if participant_count >= 100:
         raise AppError(409, "GROUP_FULL", "Groups can have up to 100 participants.")
@@ -1375,9 +1314,7 @@ async def add_conversation_participant(
     await db.commit()
 
     participant_ids = (
-        await db.execute(
-            select(ConversationParticipant.user_id).where(ConversationParticipant.conversation_id == conversation_id)
-        )
+        await db.execute(select(ConversationParticipant.user_id).where(ConversationParticipant.conversation_id == conversation_id))
     ).scalars()
     event = {
         "type": "conversation_update",
@@ -1415,10 +1352,8 @@ async def remove_conversation_participant(
         raise AppError(403, "ADMIN_REQUIRED", "Only a group admin can remove another member.")
 
     previous_participants = (
-        await db.execute(
-            select(ConversationParticipant.user_id).where(ConversationParticipant.conversation_id == conversation_id)
-        )
-    ).scalars().all()
+        (await db.execute(select(ConversationParticipant.user_id).where(ConversationParticipant.conversation_id == conversation_id))).scalars().all()
+    )
     db.delete(target)
     await db.flush()
 
@@ -1472,8 +1407,7 @@ async def list_messages(
                 .where(
                     Message.conversation_id == conversation_id,
                     _not_hidden_for_user(user.id),
-                    (Message.created_at < target.created_at)
-                    | ((Message.created_at == target.created_at) & (Message.id < target.id)),
+                    (Message.created_at < target.created_at) | ((Message.created_at == target.created_at) & (Message.id < target.id)),
                 )
                 .order_by(Message.created_at.desc(), Message.id.desc())
                 .limit(limit // 2)
@@ -1486,8 +1420,7 @@ async def list_messages(
                 .where(
                     Message.conversation_id == conversation_id,
                     _not_hidden_for_user(user.id),
-                    (Message.created_at > target.created_at)
-                    | ((Message.created_at == target.created_at) & (Message.id >= target.id)),
+                    (Message.created_at > target.created_at) | ((Message.created_at == target.created_at) & (Message.id >= target.id)),
                 )
                 .order_by(Message.created_at, Message.id)
                 .limit(limit - limit // 2)
@@ -1620,11 +1553,7 @@ async def delete_message(
     )
     participant = await _require_membership(db, message.conversation_id, user.id)
     if not for_everyone:
-        await db.execute(
-            pg_insert(MessageHidden)
-            .values(message_id=message.id, user_id=user.id)
-            .on_conflict_do_nothing()
-        )
+        await db.execute(pg_insert(MessageHidden).values(message_id=message.id, user_id=user.id).on_conflict_do_nothing())
         await db.commit()
         await connection_manager.send_to_user(
             user.id,
@@ -1714,11 +1643,7 @@ async def restore_deleted_message(
         raise AppError(409, "MESSAGE_NOT_DELETED", "This message has not been deleted.")
 
     backup = (
-        await db.execute(
-            select(MessageDeletionBackup)
-            .where(MessageDeletionBackup.message_id == message.id)
-            .with_for_update()
-        )
+        await db.execute(select(MessageDeletionBackup).where(MessageDeletionBackup.message_id == message.id).with_for_update())
     ).scalar_one_or_none()
     now = datetime.now(UTC)
     if backup is None or backup.expires_at <= now or now - message.deleted_at > timedelta(minutes=5):
@@ -1752,15 +1677,11 @@ async def send_message(
     db: AsyncSession = Depends(get_db),
 ):
     await _require_membership(db, conversation_id, user.id)
-    reply_to_message_id = await _resolve_reply_target(
-        db, conversation_id, payload.reply_to_message_id
-    )
+    reply_to_message_id = await _resolve_reply_target(db, conversation_id, payload.reply_to_message_id)
     content = payload.content.strip() if payload.content else None
     if payload.message_type == "text" and not content:
         raise AppError(422, "MESSAGE_REQUIRED", "Message content cannot be empty.")
-    if payload.media_key and (
-        not payload.media_key.startswith(f"chat/{user.id}/") or ".." in payload.media_key
-    ):
+    if payload.media_key and (not payload.media_key.startswith(f"chat/{user.id}/") or ".." in payload.media_key):
         raise AppError(403, "INVALID_MEDIA_KEY", "You can only attach files uploaded to your own chat storage.")
     if payload.message_type == "image" and not (payload.media_content_type or "").startswith("image/"):
         raise AppError(422, "INVALID_MEDIA_TYPE", "Image messages require an image content type.")
@@ -1797,19 +1718,9 @@ async def send_message(
     db.add(message)
     await db.flush()
     participant_ids = list(
-        (
-            await db.execute(
-                select(ConversationParticipant.user_id).where(ConversationParticipant.conversation_id == conversation_id)
-            )
-        ).scalars()
+        (await db.execute(select(ConversationParticipant.user_id).where(ConversationParticipant.conversation_id == conversation_id))).scalars()
     )
-    db.add_all(
-        [
-            MessageReceipt(message_id=message.id, user_id=participant_id)
-            for participant_id in participant_ids
-            if participant_id != user.id
-        ]
-    )
+    db.add_all([MessageReceipt(message_id=message.id, user_id=participant_id) for participant_id in participant_ids if participant_id != user.id])
     await db.commit()
     await db.refresh(message)
 
@@ -1835,9 +1746,7 @@ async def send_message(
         )
         await db.commit()
     if payload.message_type == "text" and not settings.E2EE_ENABLED:
-        ai_member = await db.execute(
-            select(User.id).where(User.id.in_(participant_ids), User.is_ai.is_(True)).limit(1)
-        )
+        ai_member = await db.execute(select(User.id).where(User.id.in_(participant_ids), User.is_ai.is_(True)).limit(1))
         if ai_member.scalar_one_or_none() is not None:
             asyncio.create_task(_generate_ai_reply(conversation_id, user.id))
     return dto
@@ -1916,11 +1825,7 @@ async def transcribe_voice_message(
         "message": dto.model_dump(mode="json"),
     }
     participant_ids = (
-        await db.execute(
-            select(ConversationParticipant.user_id).where(
-                ConversationParticipant.conversation_id == conversation_id
-            )
-        )
+        await db.execute(select(ConversationParticipant.user_id).where(ConversationParticipant.conversation_id == conversation_id))
     ).scalars()
     for participant_id in participant_ids:
         await connection_manager.send_to_user(participant_id, event)
@@ -1980,15 +1885,9 @@ async def create_payment_request(
     message.payment_session_id = session_id
     message.payment_checkout_url = checkout_url
     participant_ids = (
-        await db.execute(
-            select(ConversationParticipant.user_id).where(ConversationParticipant.conversation_id == conversation_id)
-        )
-    ).scalars().all()
-    db.add_all(
-        MessageReceipt(message_id=message.id, user_id=participant_id)
-        for participant_id in participant_ids
-        if participant_id != user.id
+        (await db.execute(select(ConversationParticipant.user_id).where(ConversationParticipant.conversation_id == conversation_id))).scalars().all()
     )
+    db.add_all(MessageReceipt(message_id=message.id, user_id=participant_id) for participant_id in participant_ids if participant_id != user.id)
     await db.commit()
     await db.refresh(message)
 
@@ -2040,9 +1939,7 @@ async def mark_conversation_read(
         .values(read_at=read_at, delivered_at=func.coalesce(MessageReceipt.delivered_at, read_at))
     )
     await db.commit()
-    participant_ids = await db.execute(
-        select(ConversationParticipant.user_id).where(ConversationParticipant.conversation_id == conversation_id)
-    )
+    participant_ids = await db.execute(select(ConversationParticipant.user_id).where(ConversationParticipant.conversation_id == conversation_id))
     event = {
         "type": "read",
         "conversation_id": str(conversation_id),
@@ -2068,11 +1965,7 @@ async def chat_websocket(websocket: WebSocket, token: str = Query()):
             return
         last_seen_at = user.last_seen_at
         is_workspace_guest = user.is_workspace_guest
-        guest_access = (
-            await db.get(WorkspaceGuestAccess, user_id)
-            if is_workspace_guest
-            else None
-        )
+        guest_access = await db.get(WorkspaceGuestAccess, user_id) if is_workspace_guest else None
         if is_workspace_guest and guest_access is None:
             await websocket.close(code=4403, reason="Vendor chat access is no longer active.")
             return
@@ -2097,9 +1990,7 @@ async def chat_websocket(websocket: WebSocket, token: str = Query()):
         online_users = connection_manager.online_user_ids()
         if is_workspace_guest:
             online_users = [peer_id for peer_id in guest_peer_ids if peer_id in online_users]
-        await websocket.send_json(
-            {"type": "presence_snapshot", "online": [str(item) for item in online_users]}
-        )
+        await websocket.send_json({"type": "presence_snapshot", "online": [str(item) for item in online_users]})
         if first_connection:
             presence_event = {
                 "type": "presence",
