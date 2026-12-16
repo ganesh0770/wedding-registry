@@ -1,72 +1,3 @@
-// "use client";
-
-// import Link from "next/link";
-// import { useRouter } from "next/navigation";
-// import { Gift, Heart, LayoutDashboard, LogOut, UserCircle } from "lucide-react";
-// import { useAuth } from "@/lib/auth-context";
-
-// export function Navbar() {
-//   const { user, loading, logout } = useAuth();
-//   const router = useRouter();
-
-//   const handleLogout = async () => {
-//     await logout();
-//     router.push("/");
-//     router.refresh();
-//   };
-
-//   return (
-//     <header className="sticky top-0 z-40 border-b border-stone-200/80 bg-[#FAF8F5]/90 backdrop-blur-md">
-//       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-//         <Link href="/" className="flex items-center gap-2 text-stone-900">
-//           <Heart className="h-5 w-5 fill-rose-800 text-rose-800" />
-//           <span className="font-serif text-xl tracking-tight">Vow &amp; Vessel</span>
-//         </Link>
-
-//         <nav className="flex items-center gap-3 sm:gap-5 text-sm font-medium text-stone-700">
-//           <Link href="/w/claire-and-julian" className="hidden sm:inline-flex items-center gap-1.5 hover:text-stone-950">
-//             <Gift className="h-4 w-4 text-rose-800" />
-//             Live Demo
-//           </Link>
-
-//           {!loading && user ? (
-//             <>
-//               <Link href="/dashboard" className="inline-flex items-center gap-1.5 hover:text-stone-950">
-//                 <LayoutDashboard className="h-4 w-4" />
-//                 Dashboard
-//               </Link>
-//               <Link href="/profile" className="inline-flex items-center gap-1.5 hover:text-stone-950">
-//                 <UserCircle className="h-4 w-4" />
-//                 <span className="max-w-[110px] truncate">{user.full_name}</span>
-//               </Link>
-//               <button
-//                 onClick={handleLogout}
-//                 className="inline-flex items-center gap-1 rounded-full border border-stone-300 px-3 py-1.5 text-xs hover:bg-stone-100"
-//               >
-//                 <LogOut className="h-3.5 w-3.5" />
-//                 Sign out
-//               </button>
-//             </>
-//           ) : !loading ? (
-//             <>
-//               <Link href="/login" className="hover:text-stone-950">
-//                 Log in
-//               </Link>
-//               <Link
-//                 href="/signup"
-//                 className="rounded-full bg-stone-900 px-4 py-2 text-white hover:bg-stone-800 transition"
-//               >
-//                 Create Registry
-//               </Link>
-//             </>
-//           ) : null}
-//         </nav>
-//       </div>
-//     </header>
-//   );
-// }
-
-
 "use client";
 
 import { useAuth } from "@/lib/auth-context";
@@ -74,7 +5,6 @@ import {
   CalendarDays,
   Gift,
   LayoutDashboard,
-  LogOut,
   MessageCircle,
   UserCircle
 } from "lucide-react";
@@ -264,14 +194,6 @@ export function Navbar() {
                   Sign out
                 </button>
               )}
-              {/* <button
-                type="button"
-                onClick={handleLogout}
-                className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 px-3.5 py-1.5 text-xs lg:text-sm font-medium text-stone-700 hover:border-stone-400 hover:bg-stone-100 hover:text-stone-950 transition cursor-pointer"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span>Sign out</span>
-              </button> */}
             </>
           ) : (
             <>
@@ -322,20 +244,20 @@ export function Navbar() {
             aria-label={
               mobileOpen ? "Close navigation menu" : "Open navigation menu"
             }
-            className={`relative inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-2xl ring-1 backdrop-blur-md transition-colors duration-200 [-webkit-tap-highlight-color:transparent] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 motion-reduce:transition-none md:hidden ${mobileOpen
+            className={`relative inline-flex h-[26px] w-[26px] touch-manipulation items-center justify-center rounded-[10px] ring-1 backdrop-blur-md transition-colors duration-200 [-webkit-tap-highlight-color:transparent] before:absolute before:-inset-2.5 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 motion-reduce:transition-none md:hidden ${mobileOpen
                 ? "bg-stone-900 text-white ring-stone-900"
                 : "bg-white/70 text-stone-900 ring-stone-900/10 active:bg-white"
               }`}
           >
-            <span aria-hidden="true" className="relative block h-3 w-5">
+            <span aria-hidden="true" className="relative block h-2 w-3">
               <span
-                className={`absolute left-0 h-0.5 w-5 rounded-full bg-current transition-all duration-200 ease-out motion-reduce:transition-none ${mobileOpen ? "top-1/2 -translate-y-1/2 rotate-45" : "top-0"
+                className={`absolute left-0 h-[1.5px] w-3 rounded-full bg-current transition-all duration-200 ease-out motion-reduce:transition-none ${mobileOpen ? "top-1/2 -translate-y-1/2 rotate-45" : "top-0"
                   }`}
               />
               <span
-                className={`absolute left-0 h-0.5 rounded-full bg-current transition-all duration-200 ease-out motion-reduce:transition-none ${mobileOpen
-                    ? "top-1/2 w-5 -translate-y-1/2 -rotate-45"
-                    : "top-2.5 w-3"
+                className={`absolute left-0 h-[1.5px] rounded-full bg-current transition-all duration-200 ease-out motion-reduce:transition-none ${mobileOpen
+                    ? "top-1/2 w-3 -translate-y-1/2 -rotate-45"
+                    : "top-1.5 w-[7px]"
                   }`}
               />
             </span>
@@ -407,14 +329,14 @@ export function Navbar() {
                   <span className="truncate">{user.full_name}</span>
                 </Link>}
                 <div className="pt-2">
-                  <button
+                  {/* <button
                     type="button"
                     onClick={handleLogout}
                     className="flex w-full items-center justify-center gap-2 rounded-full border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-800 hover:bg-stone-100"
                   >
                     <LogOut className="h-4 w-4" />
                     <span>Sign out</span>
-                  </button>
+                  </button> */}
                 </div>
               </>
             ) : !loading ? (
