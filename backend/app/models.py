@@ -1,6 +1,7 @@
 import uuid
 from datetime import UTC, date, datetime
 
+<<<<<<< HEAD
 from sqlalchemy import (
     BigInteger,
     Boolean,
@@ -16,6 +17,10 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
+=======
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy.dialects.postgresql import UUID
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -27,9 +32,12 @@ def utcnow() -> datetime:
 
 class User(Base):
     __tablename__ = "users"
+<<<<<<< HEAD
     __table_args__ = (
         CheckConstraint("role IN ('user', 'admin', 'super_admin')", name="ck_users_role"),
     )
+=======
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
@@ -37,12 +45,15 @@ class User(Base):
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
     avatar_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     bio: Mapped[str | None] = mapped_column(Text, nullable=True)
+<<<<<<< HEAD
     is_ai: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
     is_workspace_guest: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
     role: Mapped[str] = mapped_column(String(20), default="user", server_default="user", nullable=False)
     suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     suspension_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+=======
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
 
@@ -66,6 +77,7 @@ class UserSession(Base):
     user: Mapped["User"] = relationship(back_populates="sessions")
 
 
+<<<<<<< HEAD
 class UserReport(Base):
     __tablename__ = "reports"
     __table_args__ = (
@@ -148,6 +160,8 @@ class ImpersonationLog(Base):
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+=======
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
 class WeddingEvent(Base):
     __tablename__ = "wedding_events"
 
@@ -197,6 +211,7 @@ class GiftItem(Base):
 
     wedding: Mapped["WeddingEvent"] = relationship(back_populates="gifts")
     claimed_by_user: Mapped["User | None"] = relationship(back_populates="claimed_gifts")
+<<<<<<< HEAD
 
 
 class Conversation(Base):
@@ -761,3 +776,5 @@ class ChannelRead(Base):
     channel_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     last_read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+=======
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d

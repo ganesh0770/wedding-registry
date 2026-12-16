@@ -82,8 +82,13 @@ export function QrInviteModal({ open, onClose, coupleNames, weddingDate, slug }:
   };
 
   return (
+<<<<<<< HEAD
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 p-3 backdrop-blur-xs sm:p-4">
       <div className="relative max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-stone-200 bg-[#FAF8F5] p-4 shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:p-6">
+=======
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 p-4 backdrop-blur-xs">
+      <div className="relative w-full max-w-md rounded-2xl border border-stone-200 bg-[#FAF8F5] p-6 shadow-2xl">
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
         <button
           onClick={onClose}
           className="absolute right-4 top-4 rounded-full p-1.5 text-stone-500 hover:bg-stone-200/70"
@@ -100,10 +105,17 @@ export function QrInviteModal({ open, onClose, coupleNames, weddingDate, slug }:
 
         <div
           ref={qrWrapperRef}
+<<<<<<< HEAD
           className="my-4 flex flex-col items-center justify-center rounded-xl border border-stone-200 bg-white p-4 sm:my-6 sm:p-6"
         >
           <QRCodeCanvas value={shareUrl} size={210} level="H" fgColor="#1c1917" />
           <span className="mt-3 max-w-full break-all text-center text-xs font-mono text-stone-500">{shareUrl}</span>
+=======
+          className="my-6 flex flex-col items-center justify-center rounded-xl border border-stone-200 bg-white p-6"
+        >
+          <QRCodeCanvas value={shareUrl} size={210} level="H" fgColor="#1c1917" />
+          <span className="mt-3 text-xs font-mono text-stone-500">{shareUrl}</span>
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
         </div>
 
         <div className="flex flex-col gap-2.5 sm:flex-row">

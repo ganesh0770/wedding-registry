@@ -1,4 +1,5 @@
 import re
+<<<<<<< HEAD
 import unicodedata
 import uuid
 from datetime import date, datetime
@@ -6,6 +7,12 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+=======
+import uuid
+from datetime import date, datetime
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
 
 
 class StrictBase(BaseModel):
@@ -33,6 +40,7 @@ class UserPublicDTO(ResponseBase):
     full_name: str
     avatar_url: str | None = None
     bio: str | None = None
+<<<<<<< HEAD
     is_workspace_guest: bool = False
     role: Literal["user", "admin", "super_admin"] = "user"
     suspended_at: datetime | None = None
@@ -105,6 +113,9 @@ class FeatureFlagUpdateRequest(StrictBase):
 
 class ImpersonationConsentRequest(StrictBase):
     decision: Literal["consented", "declined"]
+=======
+    created_at: datetime
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
 
 
 class ProfileUpdateRequest(StrictBase):
@@ -222,6 +233,7 @@ class WeddingDetailPublicDTO(WeddingSummaryDTO):
 class ProfileActivityDTO(ResponseBase):
     owned_weddings: list[WeddingSummaryDTO]
     claimed_gifts: list[ClaimedGiftSummaryDTO]
+<<<<<<< HEAD
 
 
 class ChatConversationCreateRequest(StrictBase):
@@ -527,3 +539,5 @@ class ChatConversationDTO(ResponseBase):
     participants: list[ChatParticipantDTO]
     last_message: ChatMessageDTO | None
     unread_count: int
+=======
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d

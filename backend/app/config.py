@@ -1,6 +1,9 @@
 from pathlib import Path
 
+<<<<<<< HEAD
 from pydantic import Field
+=======
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent  # backend/
@@ -22,6 +25,7 @@ class Settings(BaseSettings):
     FRONTEND_ORIGIN: str = "http://localhost:3000"
     COOKIE_SECURE: bool = False
     COOKIE_DOMAIN: str | None = None
+<<<<<<< HEAD
     R2_ACCOUNT_ID: str = ""
     R2_ACCESS_KEY_ID: str = ""
     R2_SECRET_ACCESS_KEY: str = ""
@@ -38,6 +42,8 @@ class Settings(BaseSettings):
     VAPID_PUBLIC_KEY: str = ""
     VAPID_PRIVATE_KEY: str = ""
     VAPID_SUBJECT: str = "mailto:admin@evergift.internal"
+=======
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
 
 
 settings = Settings()

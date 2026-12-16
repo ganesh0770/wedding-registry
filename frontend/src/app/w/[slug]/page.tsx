@@ -77,7 +77,11 @@ export default function PublicRegistryPage({ params }: { params: Promise<{ slug:
       <section className="border-b border-stone-200 bg-gradient-to-b from-[#F4EDE4] to-[#FAF8F5] px-4 py-14 text-center sm:px-6">
         <div className="mx-auto max-w-3xl">
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-rose-800">Wedding Registry</p>
+<<<<<<< HEAD
           <h1 className="mt-3 break-words font-serif text-3xl tracking-tight text-stone-900 sm:text-6xl">
+=======
+          <h1 className="mt-3 font-serif text-4xl tracking-tight text-stone-900 sm:text-6xl">
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
             {wedding.couple_names}
           </h1>
 
@@ -141,21 +145,33 @@ export default function PublicRegistryPage({ params }: { params: Promise<{ slug:
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as "All" | "Available" | "Claimed")}
+<<<<<<< HEAD
               className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-medium sm:w-auto"
+=======
+              className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-medium"
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
             >
               <option value="All">All ({wedding.total_gifts})</option>
               <option value="Available">Available ({wedding.total_gifts - wedding.claimed_gifts})</option>
               <option value="Claimed">Claimed ({wedding.claimed_gifts})</option>
             </select>
 
+<<<<<<< HEAD
             <div className="relative w-full sm:w-auto">
+=======
+            <div className="relative">
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
               <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-stone-400" />
               <input
                 type="text"
                 placeholder="Search gifts..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+<<<<<<< HEAD
                 className="w-full rounded-xl border border-stone-300 py-1.5 pl-8 pr-3 text-xs focus:border-stone-900 focus:outline-none sm:w-48"
+=======
+                className="rounded-xl border border-stone-300 py-1.5 pl-8 pr-3 text-xs focus:border-stone-900 focus:outline-none"
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
               />
             </div>
           </div>

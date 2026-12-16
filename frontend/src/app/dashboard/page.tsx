@@ -66,10 +66,17 @@ export default function DashboardPage() {
           <div key={w.id} className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs">
             <div className="flex items-start justify-between">
               <div>
+<<<<<<< HEAD
                 <h2 className="min-w-0 break-words font-serif text-2xl text-stone-900">{w.couple_names}</h2>
                 <p className="text-xs font-mono text-stone-500">/w/{w.slug}</p>
               </div>
               <span className="shrink-0 rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-900">
+=======
+                <h2 className="font-serif text-2xl text-stone-900">{w.couple_names}</h2>
+                <p className="text-xs font-mono text-stone-500">/w/{w.slug}</p>
+              </div>
+              <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-900">
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
                 {w.claimed_gifts} / {w.total_gifts} Claimed
               </span>
             </div>

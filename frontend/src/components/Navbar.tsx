@@ -72,11 +72,17 @@
 import { useAuth } from "@/lib/auth-context";
 import {
   Gift,
+<<<<<<< HEAD
   CalendarDays,
   LayoutDashboard,
   LogOut,
   Menu,
   MessageCircle,
+=======
+  LayoutDashboard,
+  LogOut,
+  Menu,
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
   UserCircle,
   X
 } from "lucide-react";
@@ -238,6 +244,7 @@ export function Navbar() {
             </div>
           ) : user ? (
             <>
+<<<<<<< HEAD
               {!user.is_workspace_guest && (
                 <Link href="/dashboard" className={navLinkClass("/dashboard")}>
                   <LayoutDashboard className="h-4 w-4" />
@@ -266,6 +273,19 @@ export function Navbar() {
                   Sign out
                 </button>
               )}
+=======
+              <Link href="/dashboard" className={navLinkClass("/dashboard")}>
+                <LayoutDashboard className="h-4 w-4" />
+                <span>Dashboard</span>
+              </Link>
+              <Link href="/profile" className={navLinkClass("/profile")}>
+                <UserCircle className="h-4 w-4 shrink-0" />
+                <span className="max-w-[110px] lg:max-w-[180px] truncate">
+                  {user.full_name}
+                </span>
+              </Link>
+              <div className="mx-1 h-4 w-px bg-stone-200" aria-hidden="true" />
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
               {/* <button
                 type="button"
                 onClick={handleLogout}
@@ -342,7 +362,11 @@ export function Navbar() {
 
             {!loading && user ? (
               <>
+<<<<<<< HEAD
                 {!user.is_workspace_guest && <Link
+=======
+                <Link
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
                   href="/dashboard"
                   className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 ${isActive("/dashboard")
                     ? "bg-stone-200/70 text-stone-950"
@@ -351,6 +375,7 @@ export function Navbar() {
                 >
                   <LayoutDashboard className="h-4 w-4" />
                   <span>Dashboard</span>
+<<<<<<< HEAD
                 </Link>}
                 {!user.is_workspace_guest && <Link
                   href="/workspace"
@@ -373,6 +398,10 @@ export function Navbar() {
                   <span>{user.is_workspace_guest ? "Vendor chat" : "Chat"}</span>
                 </Link>
                 {!user.is_workspace_guest && <Link
+=======
+                </Link>
+                <Link
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
                   href="/profile"
                   className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 ${isActive("/profile")
                     ? "bg-stone-200/70 text-stone-950"
@@ -381,7 +410,11 @@ export function Navbar() {
                 >
                   <UserCircle className="h-4 w-4 shrink-0" />
                   <span className="truncate">{user.full_name}</span>
+<<<<<<< HEAD
                 </Link>}
+=======
+                </Link>
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
                 <div className="pt-2">
                   <button
                     type="button"

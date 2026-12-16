@@ -41,9 +41,15 @@ function LoginForm() {
 
 
   return (
+<<<<<<< HEAD
     <div className="mx-auto max-w-md px-4 py-8 sm:py-16">
       <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs sm:p-8">
         <h1 className="font-serif text-2xl text-stone-900 sm:text-3xl">Welcome back</h1>
+=======
+    <div className="mx-auto max-w-md px-4 py-16">
+      <div className="rounded-2xl border border-stone-200 bg-white p-8 shadow-xs">
+        <h1 className="font-serif text-3xl text-stone-900">Welcome back</h1>
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
         <p className="mt-1 text-sm text-stone-600">Sign in to manage your registry or view claimed gifts.</p>
 
         {error && (

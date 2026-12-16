@@ -9,6 +9,7 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.exceptions import AppError
 from app.limiter import limiter
+<<<<<<< HEAD
 from app.models import AuditLog, ImpersonationLog, User, UserSession
 from app.schemas import LoginRequest, SignupRequest, UserPublicDTO
 from app.security import (
@@ -17,6 +18,14 @@ from app.security import (
     clear_auth_cookies,
     create_access_token,
     decode_impersonation_token,
+=======
+from app.models import User, UserSession
+from app.schemas import LoginRequest, SignupRequest, UserPublicDTO
+from app.security import (
+    REFRESH_COOKIE_NAME,
+    clear_auth_cookies,
+    create_access_token,
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
     generate_refresh_token,
     hash_password,
     hash_refresh_token,
@@ -81,8 +90,11 @@ async def login(
 
     if not user or not verify_password(payload.password, user.password_hash):
         raise AppError(status.HTTP_401_UNAUTHORIZED, "INVALID_CREDENTIALS", "Invalid email or password.")
+<<<<<<< HEAD
     if user.suspended_at is not None:
         raise AppError(status.HTTP_403_FORBIDDEN, "ACCOUNT_SUSPENDED", user.suspension_reason or "This account is suspended.")
+=======
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
 
     await _issue_session_tokens(db, user, request, response)
     return user
@@ -112,10 +124,15 @@ async def refresh_session(
     session.revoked_at = now
     user_res = await db.execute(select(User).where(User.id == session.user_id))
     user = user_res.scalar_one_or_none()
+<<<<<<< HEAD
     if not user or user.suspended_at is not None:
         clear_auth_cookies(response)
         if user and user.suspended_at is not None:
             raise AppError(status.HTTP_403_FORBIDDEN, "ACCOUNT_SUSPENDED", user.suspension_reason or "This account is suspended.")
+=======
+    if not user:
+        clear_auth_cookies(response)
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
         raise AppError(status.HTTP_401_UNAUTHORIZED, "USER_NOT_FOUND", "Account not found.")
 
     await _issue_session_tokens(db, user, request, response)
@@ -155,6 +172,7 @@ async def logout_all(
 
 
 @router.get("/me", response_model=UserPublicDTO)
+<<<<<<< HEAD
 async def get_me(
     request: Request,
     user: User = Depends(get_current_user),
@@ -208,3 +226,7 @@ async def end_impersonation(
         domain=settings.COOKIE_DOMAIN or None,
     )
     return {"ended": ended}
+=======
+async def get_me(user: User = Depends(get_current_user)):
+    return user
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d

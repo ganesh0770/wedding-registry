@@ -8,10 +8,17 @@ export default function HomePage() {
         <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50/80 px-3.5 py-1 text-xs font-semibold uppercase tracking-widest text-rose-900">
           <Sparkles className="h-3.5 w-3.5" /> Thoughtful Wedding Gifting
         </span>
+<<<<<<< HEAD
         <h1 className="mt-6 font-serif text-3xl tracking-tight text-stone-900 sm:text-6xl">
           One curated registry for the home you&apos;re building together.
         </h1>
         <p className="mt-6 text-base leading-relaxed text-stone-600 sm:text-lg">
+=======
+        <h1 className="mt-6 font-serif text-4xl tracking-tight text-stone-900 sm:text-6xl">
+          One curated registry for the home you&apos;re building together.
+        </h1>
+        <p className="mt-6 text-lg leading-relaxed text-stone-600">
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
           Add gifts from any store, share a printable QR invite card with guests, and prevent duplicate gifts with real-time atomic reservation.
         </p>
 

@@ -7,7 +7,11 @@ services:
       POSTGRES_PASSWORD: registry_password
       POSTGRES_DB: wedding_registry
     ports:
+<<<<<<< HEAD
       - "5433:5432"
+=======
+      - "5432:5432"
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -24,7 +28,11 @@ services:
       - ./backend/.env.example
     environment:
       DATABASE_URL: postgresql+asyncpg://registry_user:registry_password@db:5432/wedding_registry
+<<<<<<< HEAD
       FRONTEND_ORIGIN: http://localhost:3001
+=======
+      FRONTEND_ORIGIN: http://localhost:3000
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
     ports:
       - "8000:8000"
     depends_on:
@@ -46,7 +54,11 @@ services:
       NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
       INTERNAL_API_URL: http://backend:8000/api/v1
     ports:
+<<<<<<< HEAD
       - "3001:3000"
+=======
+      - "3000:3000"
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
     depends_on:
       - backend
 

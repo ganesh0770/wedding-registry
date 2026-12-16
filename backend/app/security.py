@@ -14,7 +14,10 @@ password_hasher = PasswordHash((Argon2Hasher(),))
 
 ACCESS_COOKIE_NAME = "access_token"
 REFRESH_COOKIE_NAME = "refresh_token"
+<<<<<<< HEAD
 IMPERSONATION_COOKIE_NAME = "impersonation_access"
+=======
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
 
 
 def hash_password(plain_password: str) -> str:
@@ -33,14 +36,23 @@ def hash_refresh_token(raw_token: str) -> str:
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
 
 
+<<<<<<< HEAD
 def create_access_token(user_id: uuid.UUID, expires_in_seconds: int | None = None) -> str:
     now = datetime.now(UTC)
     expires_at = now + timedelta(seconds=expires_in_seconds) if expires_in_seconds else now + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+=======
+def create_access_token(user_id: uuid.UUID) -> str:
+    now = datetime.now(UTC)
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
     payload = {
         "sub": str(user_id),
         "type": "access",
         "iat": int(now.timestamp()),
+<<<<<<< HEAD
         "exp": int(expires_at.timestamp()),
+=======
+        "exp": int((now + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)).timestamp()),
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
     }
     return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
@@ -55,6 +67,7 @@ def decode_access_token(token: str) -> uuid.UUID | None:
         return None
 
 
+<<<<<<< HEAD
 def create_impersonation_token(
     admin_id: uuid.UUID,
     user_id: uuid.UUID,
@@ -100,6 +113,8 @@ def decode_impersonation_token(
         return None
 
 
+=======
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
 def set_auth_cookies(response: Response, access_token: str, refresh_token: str) -> None:
     cookie_kwargs = {
         "httponly": True,

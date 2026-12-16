@@ -11,12 +11,15 @@ interface AuthContextValue {
   logout: () => Promise<void>;
 }
 
+<<<<<<< HEAD
 interface ImpersonationConsentRequest {
   id: string;
   admin_name: string;
   expires_at: string;
 }
 
+=======
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
 const AuthContext = createContext<AuthContextValue>({
   user: null,
   loading: true,
@@ -27,13 +30,17 @@ const AuthContext = createContext<AuthContextValue>({
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+<<<<<<< HEAD
   const [consentRequests, setConsentRequests] = useState<ImpersonationConsentRequest[]>([]);
   const [supportError, setSupportError] = useState<string | null>(null);
+=======
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
 
   const refreshUser = useCallback(async () => {
     try {
       const me = await apiFetch<User>("/auth/me");
       setUser(me);
+<<<<<<< HEAD
       if (!me.is_impersonating && !me.is_workspace_guest) {
         try {
           const requests = await apiFetch<ImpersonationConsentRequest[]>("/impersonation/requests");
@@ -49,11 +56,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       setUser(null);
       setConsentRequests([]);
+=======
+    } catch {
+      setUser(null);
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
     } finally {
       setLoading(false);
     }
   }, []);
 
+<<<<<<< HEAD
   const respondToSupportRequest = async (id: string, decision: "consented" | "declined") => {
     setSupportError(null);
     try {
@@ -77,6 +89,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+=======
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
   useEffect(() => {
     refreshUser();
   }, [refreshUser]);
@@ -88,6 +102,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider value={{ user, loading, refreshUser, logout }}>
+<<<<<<< HEAD
       {user?.is_impersonating && (
         <div role="status" className="flex items-center justify-between gap-3 bg-amber-100 px-4 py-2 text-sm text-amber-950">
           <span>Support session: viewing as {user.full_name}. Authorized by {user.impersonated_by_name || "an administrator"}.</span>
@@ -106,6 +121,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         </div>
       ))}
       {supportError && <p role="alert" className="bg-rose-50 px-4 py-2 text-sm text-rose-800">{supportError}</p>}
+=======
+>>>>>>> 60364347db061f0f906d586eef43c19987a28f4d
       {children}
     </AuthContext.Provider>
   );
