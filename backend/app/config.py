@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     R2_ACCOUNT_ID: str = ""
     R2_ACCESS_KEY_ID: str = ""
     R2_SECRET_ACCESS_KEY: str = ""
+    R2_REGION: str = "us-east-005"
     R2_BUCKET_NAME: str = ""
     R2_PUBLIC_URL: str = ""
     OPENAI_API_KEY: str = ""

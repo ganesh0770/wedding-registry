@@ -3,6 +3,7 @@ import json
 import logging
 import re
 import uuid
+import uuid as uuid_module
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -13,7 +14,7 @@ import boto3
 import httpx
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError
-from fastapi import APIRouter, Depends, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, Query, Request, WebSocket, WebSocketDisconnect, status
 from pydantic import ValidationError
 from slowapi.util import get_remote_address
 from sqlalchemy import and_, delete, func, or_, select, update
@@ -54,6 +55,7 @@ from app.schemas import (
     ReplyPreviewDTO,
 )
 from app.security import ACCESS_COOKIE_NAME, decode_access_token
+from app.storage import generate_presigned_download, generate_presigned_upload
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 websocket_router = APIRouter(prefix="/chat", tags=["chat"])
@@ -398,7 +400,11 @@ def _message_dto(
     reactions: list[MessageReactionGroupDTO] | None = None,
 ) -> ChatMessageDTO:
     if message.media_key and media_url is None and _storage_is_configured():
-        media_url = _presigned_media_url(message.media_key)
+        # media_url = _presigned_media_url(message.media_key)
+        try:
+            media_url = generate_presigned_download(message.media_key)
+        except Exception:
+            media_url = None
     return ChatMessageDTO(
         id=message.id,
         conversation_id=message.conversation_id,
@@ -1112,26 +1118,44 @@ async def list_conversations(
     return await _list_conversations(db, user.id)
 
 
+# @router.post("/media/presign")
+# async def presign_chat_media(
+#     filename: str = Query(min_length=1, max_length=512),
+#     content_type: str = Query(min_length=1, max_length=128),
+#     user: User = Depends(get_current_user),
+# ):
+#     if not _storage_is_configured():
+#         raise AppError(503, "STORAGE_NOT_CONFIGURED", "Chat file storage is not configured.")
+#     if not re.fullmatch(r"[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+", content_type):
+#         raise AppError(422, "INVALID_CONTENT_TYPE", "A valid media content type is required.")
+#     media_key = f"chat/{user.id}/{uuid.uuid4()}_{_safe_filename(filename)}"
+#     try:
+#         upload_url = _storage_client().generate_presigned_url(
+#             "put_object",
+#             Params={"Bucket": settings.R2_BUCKET_NAME, "Key": media_key, "ContentType": content_type},
+#             ExpiresIn=600,
+#         )
+#     except BotoCoreError as error:
+#         raise AppError(503, "STORAGE_UNAVAILABLE", "Could not prepare the file upload.") from error
+#     return {"upload_url": upload_url, "key": media_key, "expires_in": 600}
+
+
 @router.post("/media/presign")
-async def presign_chat_media(
-    filename: str = Query(min_length=1, max_length=512),
-    content_type: str = Query(min_length=1, max_length=128),
+async def presign_media_upload(
+    filename: str,
+    content_type: str,
     user: User = Depends(get_current_user),
 ):
-    if not _storage_is_configured():
-        raise AppError(503, "STORAGE_NOT_CONFIGURED", "Chat file storage is not configured.")
-    if not re.fullmatch(r"[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+", content_type):
-        raise AppError(422, "INVALID_CONTENT_TYPE", "A valid media content type is required.")
-    media_key = f"chat/{user.id}/{uuid.uuid4()}_{_safe_filename(filename)}"
-    try:
-        upload_url = _storage_client().generate_presigned_url(
-            "put_object",
-            Params={"Bucket": settings.R2_BUCKET_NAME, "Key": media_key, "ContentType": content_type},
-            ExpiresIn=600,
+    if not settings.R2_ACCOUNT_ID:
+        raise AppError(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "STORAGE_NOT_CONFIGURED",
+            "Media storage is not configured.",
         )
-    except BotoCoreError as error:
-        raise AppError(503, "STORAGE_UNAVAILABLE", "Could not prepare the file upload.") from error
-    return {"upload_url": upload_url, "key": media_key, "expires_in": 600}
+    safe_name = "".join(c for c in filename if c.isalnum() or c in "._-")[:100]
+    key = f"chat/{user.id}/{uuid_module.uuid4()}_{safe_name}"
+    upload_url = generate_presigned_upload(key, content_type)
+    return {"upload_url": upload_url, "key": key}
 
 
 @router.post("/ai/start")
