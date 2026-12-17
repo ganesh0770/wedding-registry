@@ -1,11 +1,12 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, Plus, QrCode, Trash2, Undo2 } from "lucide-react";
+import { QrInviteModal } from "@/components/QrInviteModal";
 import { apiFetch } from "@/lib/api";
 import { WeddingDetail } from "@/lib/types";
-import { QrInviteModal } from "@/components/QrInviteModal";
+import { uploadChatMedia } from "@/lib/upload-media";
+import { ArrowLeft, Image as ImageIcon, Plus, QrCode, Trash2, Undo2, X } from "lucide-react";
+import Link from "next/link";
+import { use, useEffect, useRef, useState } from "react";
 
 export default function ManageRegistryPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
@@ -19,17 +20,77 @@ export default function ManageRegistryPage({ params }: { params: Promise<{ slug:
   const [externalUrl, setExternalUrl] = useState("");
   const [description, setDescription] = useState("");
 
+  // Local photo upload state
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
   const fetchWedding = async () => {
     const data = await apiFetch<WeddingDetail>(`/weddings/${slug}`);
     setWedding(data);
   };
 
   useEffect(() => {
-    fetchWedding().catch(() => {});
+    fetchWedding().catch(() => { });
   }, [slug]);
+
+  // Revoke preview URL on change or unmount to avoid memory leaks
+  useEffect(() => {
+    return () => {
+      if (photoPreview) URL.revokeObjectURL(photoPreview);
+    };
+  }, [photoPreview]);
+
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadError(null);
+
+    if (!file.type.startsWith("image/")) {
+      setUploadError("Please select an image file.");
+      return;
+    }
+    const MAX_MB = 10;
+    if (file.size > MAX_MB * 1024 * 1024) {
+      setUploadError(`Image must be under ${MAX_MB} MB.`);
+      return;
+    }
+
+    // Show local preview immediately
+    if (photoPreview) URL.revokeObjectURL(photoPreview);
+    setPhotoPreview(URL.createObjectURL(file));
+    setPhotoFile(file);
+
+    // Upload to R2 immediately so imageUrl is ready for submit
+    setUploading(true);
+    try {
+      const meta = await uploadChatMedia(file);
+      setImageUrl(meta.key);
+    } catch (err) {
+      console.error("Upload failed", err);
+      setUploadError("Upload failed. Please try again.");
+      setPhotoFile(null);
+      setImageUrl("");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const clearPhoto = () => {
+    if (photoPreview) URL.revokeObjectURL(photoPreview);
+    setPhotoPreview(null);
+    setPhotoFile(null);
+    setImageUrl("");
+    setUploadError(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
 
   const handleAddGift = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploading) return;
     await apiFetch(`/weddings/${slug}/gifts`, {
       method: "POST",
       body: JSON.stringify({
@@ -47,6 +108,7 @@ export default function ManageRegistryPage({ params }: { params: Promise<{ slug:
     setImageUrl("");
     setExternalUrl("");
     setDescription("");
+    clearPhoto();
     await fetchWedding();
   };
 
@@ -131,19 +193,13 @@ export default function ManageRegistryPage({ params }: { params: Promise<{ slug:
             <option>Bedroom &amp; Bath</option>
             <option>Living Room</option>
             <option>Honeymoon Fund</option>
+            <option>Other</option>
           </select>
           <input
             type="text"
-            placeholder="Price hint (e.g. $250)"
+            placeholder="Price hint (e.g. 250)"
             value={priceHint}
             onChange={(e) => setPriceHint(e.target.value)}
-            className="rounded-xl border border-stone-300 px-3.5 py-2 text-sm"
-          />
-          <input
-            type="url"
-            placeholder="Image URL (optional)"
-            value={imageUrl}
-            onChange={(e) => setImageUrl(e.target.value)}
             className="rounded-xl border border-stone-300 px-3.5 py-2 text-sm"
           />
           <input
@@ -162,8 +218,67 @@ export default function ManageRegistryPage({ params }: { params: Promise<{ slug:
           />
         </div>
 
-        <button type="submit" className="rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-medium text-white">
-          Add Item
+        {/* Local photo upload */}
+        <div>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600">
+            Gift photo
+          </label>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handlePhotoSelect}
+          />
+
+          {photoPreview ? (
+            <div className="relative mt-2 overflow-hidden rounded-2xl border border-stone-200 bg-stone-50">
+              <img
+                src={photoPreview}
+                alt="Selected gift"
+                className="h-48 w-full object-cover"
+              />
+              <button
+                type="button"
+                onClick={clearPhoto}
+                aria-label="Remove photo"
+                className="absolute right-2 top-2 rounded-full bg-white/90 p-1.5 text-stone-700 shadow-sm hover:bg-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+              {uploading && (
+                <div className="absolute inset-0 flex items-center justify-center bg-white/70 text-xs font-medium text-stone-700">
+                  Uploading…
+                </div>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading}
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-stone-300 bg-stone-50/60 px-4 py-6 text-sm font-medium text-stone-700 transition-colors hover:border-rose-300 hover:bg-rose-50/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/60 disabled:opacity-50"
+            >
+              <ImageIcon className="h-5 w-5 text-stone-400" />
+              <span>Upload a photo</span>
+              <span className="text-xs font-normal text-stone-500">PNG, JPG · up to 10 MB</span>
+            </button>
+          )}
+
+          {uploadError && (
+            <p className="mt-2 text-xs text-rose-700">{uploadError}</p>
+          )}
+          {!uploadError && imageUrl && !uploading && (
+            <p className="mt-2 text-xs text-emerald-700">Photo uploaded ✓</p>
+          )}
+        </div>
+
+        <button
+          type="submit"
+          disabled={uploading}
+          className="rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+        >
+          {uploading ? "Uploading photo…" : "Add Item"}
         </button>
       </form>
 
