@@ -1,6 +1,17 @@
 "use client";
 
+import CallModal from "@/components/CallModal";
+import CallOverlay from "@/components/CallOverlay";
+import CallTranscriptViewer from "@/components/CallTranscriptViewer";
+import ChannelNavigation from "@/components/ChannelNavigation";
+import MessageSearch from "@/components/MessageSearch";
+import StatusBar from "@/components/StatusBar";
+import StatusComposer from "@/components/StatusComposer";
+import StatusViewer from "@/components/StatusViewer";
+import { VoicePlayer } from "@/components/VoicePlayer";
+import { VoiceRecorder } from "@/components/VoiceRecorder";
 import { ApiError } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 import {
   ChatConversation,
   ChatMessage,
@@ -24,21 +35,12 @@ import {
   transcribeVoiceMessage,
   updateChatMessage,
 } from "@/lib/chat-api";
-import { useAuth } from "@/lib/auth-context";
-import { useChatSocket } from "@/lib/use-chat-socket";
-import StatusBar from "@/components/StatusBar";
-import StatusComposer from "@/components/StatusComposer";
-import StatusViewer from "@/components/StatusViewer";
-import CallModal from "@/components/CallModal";
-import CallOverlay from "@/components/CallOverlay";
-import CallTranscriptViewer from "@/components/CallTranscriptViewer";
-import { VoicePlayer } from "@/components/VoicePlayer";
-import { VoiceRecorder } from "@/components/VoiceRecorder";
-import ChannelNavigation from "@/components/ChannelNavigation";
-import MessageSearch from "@/components/MessageSearch";
-import { useWebRtcCall } from "@/lib/use-webrtc-call";
-import { useCallRecording } from "@/lib/use-call-recording";
-import { CallMedia } from "@/lib/webrtc";
+import {
+  disablePushNotifications,
+  enablePushNotifications,
+  syncExistingPushSubscription,
+} from "@/lib/notifications";
+import { SearchResult } from "@/lib/search-api";
 import {
   StatusAuthorGroup,
   StatusItem,
@@ -47,40 +49,30 @@ import {
   listStatuses,
   markStatusViewed,
 } from "@/lib/status-api";
-import { SearchResult } from "@/lib/search-api";
+import { uploadChatMedia, uploadVoiceMedia } from "@/lib/upload-media";
+import { useCallRecording } from "@/lib/use-call-recording";
+import { useChatSocket } from "@/lib/use-chat-socket";
+import { useWebRtcCall } from "@/lib/use-webrtc-call";
+import { CallMedia } from "@/lib/webrtc";
 import {
   ArrowLeft,
   Bell,
   BellOff,
   Check,
-  CheckCheck,
-  DollarSign,
-  LogOut,
+  CheckCheck, DollarSign, LogOut,
   MessageCircle,
   MessageSquareReply,
-  MoreHorizontal,
-  Paperclip,
+  MoreHorizontal, Paperclip, Pencil,
   Phone,
   PhoneOff,
-  Pencil,
   Plus,
-  Send,
-  Smile,
-  Sparkles,
-  RotateCcw,
+  RotateCcw, Send, Smile, Sparkles,
   Trash2,
   UserPlus,
   UserRoundX,
   Users,
-  Video,
-  X,
+  Video, X
 } from "lucide-react";
-import { uploadChatMedia, uploadVoiceMedia } from "@/lib/upload-media";
-import {
-  disablePushNotifications,
-  enablePushNotifications,
-  syncExistingPushSubscription,
-} from "@/lib/notifications";
 import { useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
@@ -391,16 +383,16 @@ export default function ChatPage() {
       previous.map((message) =>
         message.id === updatedMessage.id
           ? {
-              ...message,
-              ...updatedMessage,
-              sender_name: message.sender_name,
-              reply_to: updatedMessage.deleted_at ? null : updatedMessage.reply_to ?? message.reply_to,
-              reactions: updatedMessage.deleted_at
+            ...message,
+            ...updatedMessage,
+            sender_name: message.sender_name,
+            reply_to: updatedMessage.deleted_at ? null : updatedMessage.reply_to ?? message.reply_to,
+            reactions: updatedMessage.deleted_at
+              ? updatedMessage.reactions
+              : updatedMessage.reactions.length
                 ? updatedMessage.reactions
-                : updatedMessage.reactions.length
-                  ? updatedMessage.reactions
-                  : message.reactions,
-            }
+                : message.reactions,
+          }
           : message
       )
     );
@@ -408,21 +400,21 @@ export default function ChatPage() {
       previous.map((conversation) =>
         conversation.last_message?.id === updatedMessage.id
           ? {
-              ...conversation,
-              last_message: {
-                ...conversation.last_message,
-                ...updatedMessage,
-                sender_name: conversation.last_message.sender_name,
-                reply_to: updatedMessage.deleted_at
-                  ? null
-                  : updatedMessage.reply_to ?? conversation.last_message.reply_to,
-                reactions: updatedMessage.deleted_at
+            ...conversation,
+            last_message: {
+              ...conversation.last_message,
+              ...updatedMessage,
+              sender_name: conversation.last_message.sender_name,
+              reply_to: updatedMessage.deleted_at
+                ? null
+                : updatedMessage.reply_to ?? conversation.last_message.reply_to,
+              reactions: updatedMessage.deleted_at
+                ? updatedMessage.reactions
+                : updatedMessage.reactions.length
                   ? updatedMessage.reactions
-                  : updatedMessage.reactions.length
-                    ? updatedMessage.reactions
-                    : conversation.last_message.reactions,
-              },
-            }
+                  : conversation.last_message.reactions,
+            },
+          }
           : conversation
       )
     );
@@ -1113,8 +1105,8 @@ export default function ChatPage() {
   const availableMemberUsers = memberSearchResults.filter((person) => !activeParticipantIds.has(person.id));
   const activeTypingNames = activeConversation
     ? [...(typingUsers[activeConversation.id] || [])]
-        .map((id) => activeConversation.participants.find((participant) => participant.id === id)?.full_name)
-        .filter((name): name is string => Boolean(name))
+      .map((id) => activeConversation.participants.find((participant) => participant.id === id)?.full_name)
+      .filter((name): name is string => Boolean(name))
     : [];
 
   const startCall = useCallback(
@@ -1140,9 +1132,8 @@ export default function ChatPage() {
   return (
     <div className="mx-auto flex h-[calc(100dvh-4rem)] max-w-7xl flex-col gap-4 overflow-hidden px-4 py-4 sm:px-6 md:flex-row">
       <aside
-        className={`min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white md:flex md:w-80 md:flex-none ${
-          activeId ? "hidden" : "flex flex-1"
-        }`}
+        className={`min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white md:flex md:w-80 md:flex-none ${activeId ? "hidden" : "flex flex-1"
+          }`}
       >
         <StatusBar
           currentUserId={user.id}
@@ -1152,43 +1143,56 @@ export default function ChatPage() {
           onOpen={(userId, authorName, isOwn) => void handleOpenStatuses(userId, authorName, isOwn)}
         />
         <ChannelNavigation compact />
-        <div className="flex items-center justify-between border-b border-stone-200 p-4">
-          <div>
-            <h1 className="font-serif text-2xl text-stone-900">Messages</h1>
-            <p className="text-xs text-stone-500">{connected ? "Connected" : "Reconnecting..."}</p>
+
+        <div className="flex items-center justify-between gap-2 border-b border-stone-200 p-3">
+          <div className="min-w-0">
+            <h1 className="font-serif text-xl text-stone-900 truncate">Messages</h1>
+            <p className="text-xs text-stone-500 flex items-center gap-1.5">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${connected ? "bg-emerald-500" : "bg-amber-500 animate-pulse"
+                  }`}
+              />
+              {connected ? "Connected" : "Reconnecting…"}
+            </p>
           </div>
-          <div className="flex items-center gap-2">
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* Notifications — icon only */}
             <button
               type="button"
               onClick={() => void togglePushNotifications()}
               disabled={notificationsLoading}
               aria-label={notificationsEnabled ? "Disable notifications" : "Enable notifications"}
               title={notificationsEnabled ? "Disable notifications" : "Enable notifications"}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200 text-stone-700 hover:bg-stone-50 disabled:opacity-50 transition"
             >
               {notificationsEnabled ? <BellOff className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
-              <span className="hidden sm:inline">
-                {notificationsLoading ? "Saving..." : notificationsEnabled ? "Notifications on" : "Notify me"}
-              </span>
             </button>
+
+            {/* AI — icon only */}
             <button
               type="button"
               onClick={() => void handleStartAI()}
               disabled={startingAI}
               aria-label="Open EverGift Assistant"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-900 hover:bg-rose-100 disabled:opacity-50"
+              title="EverGift Assistant"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 text-rose-900 hover:bg-rose-100 disabled:opacity-50 transition"
             >
-              <Sparkles className="h-4 w-4" /> {startingAI ? "Opening..." : "AI"}
+              <Sparkles className="h-4 w-4" />
             </button>
+
+            {/* New — icon only */}
             <button
               type="button"
               onClick={() => {
                 setComposeOpen(true);
                 setPeopleError(null);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-3 py-2 text-sm font-medium text-white hover:bg-stone-800"
+              aria-label="Start new conversation"
+              title="New conversation"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-stone-900 text-white hover:bg-stone-800 transition"
             >
-              <Plus className="h-4 w-4" /> New
+              <Plus className="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -1212,9 +1216,8 @@ export default function ChatPage() {
                   key={conversation.id}
                   type="button"
                   onClick={() => void openConversation(conversation.id)}
-                  className={`flex w-full items-start gap-3 border-b border-stone-100 px-4 py-3 text-left hover:bg-stone-50 ${
-                    activeId === conversation.id ? "bg-rose-50/70" : ""
-                  }`}
+                  className={`flex w-full items-start gap-3 border-b border-stone-100 px-4 py-3 text-left hover:bg-stone-50 ${activeId === conversation.id ? "bg-rose-50/70" : ""
+                    }`}
                 >
                   <span className="relative mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-900">
                     {conversation.is_group ? (
@@ -1235,8 +1238,8 @@ export default function ChatPage() {
                     <span className="mt-1 block truncate text-xs text-stone-500">
                       {conversation.last_message?.content ||
                         (conversation.last_message?.message_type === "image" ||
-                        (conversation.last_message?.message_type === "broadcast" &&
-                          conversation.last_message.media_content_type?.startsWith("image/"))
+                          (conversation.last_message?.message_type === "broadcast" &&
+                            conversation.last_message.media_content_type?.startsWith("image/"))
                           ? "Image"
                           : conversation.last_message?.message_type === "file" ||
                             (conversation.last_message?.message_type === "broadcast" &&
@@ -1244,9 +1247,9 @@ export default function ChatPage() {
                             ? "File"
                             : conversation.last_message?.message_type === "broadcast"
                               ? "Announcement"
-                            : conversation.last_message?.message_type === "voice"
-                              ? "Voice message"
-                              : "No messages yet")}
+                              : conversation.last_message?.message_type === "voice"
+                                ? "Voice message"
+                                : "No messages yet")}
                     </span>
                   </span>
                   {conversation.unread_count > 0 && (
@@ -1268,9 +1271,8 @@ export default function ChatPage() {
       </aside>
 
       <section
-        className={`min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white ${
-          activeId ? "flex" : "hidden md:flex"
-        }`}
+        className={`min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white ${activeId ? "flex" : "hidden md:flex"
+          }`}
       >
         {activeConversation ? (
           <>
@@ -1309,12 +1311,12 @@ export default function ChatPage() {
                     : activePeer?.is_ai
                       ? "AI assistant"
                       : activeConversation.is_group
-                      ? `${activeConversation.participants.length} members`
-                      : activePeer && onlineUsers.has(activePeer.id)
-                        ? "Online"
-                        : activePeer?.last_seen_at
-                          ? `Last seen ${new Date(activePeer.last_seen_at).toLocaleString()}`
-                          : "Offline"}
+                        ? `${activeConversation.participants.length} members`
+                        : activePeer && onlineUsers.has(activePeer.id)
+                          ? "Online"
+                          : activePeer?.last_seen_at
+                            ? `Last seen ${new Date(activePeer.last_seen_at).toLocaleString()}`
+                            : "Offline"}
                 </p>
               </div>
               {activeConversation.is_group && (
@@ -1393,11 +1395,9 @@ export default function ChatPage() {
                         </span>
                       )}
                       <article
-                        className={`group relative max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm transition-shadow sm:max-w-[75%] ${
-                          searchTargetId === message.id ? "ring-2 ring-rose-400 ring-offset-2" : ""
-                        } ${
-                          isMine ? "bg-stone-900 text-white" : "bg-stone-100 text-stone-900"
-                        }`}
+                        className={`group relative max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm transition-shadow sm:max-w-[75%] ${searchTargetId === message.id ? "ring-2 ring-rose-400 ring-offset-2" : ""
+                          } ${isMine ? "bg-stone-900 text-white" : "bg-stone-100 text-stone-900"
+                          }`}
                       >
                         {showSenderName && (
                           <p className={`mb-1 text-xs font-semibold ${isMine ? "text-rose-200" : "text-rose-800"}`}>
@@ -1410,166 +1410,162 @@ export default function ChatPage() {
                           </p>
                         ) : (
                           <div>
-                        {message.reply_to && (
-                          <div
-                            className={`mb-2 flex items-center gap-2 rounded-lg border-l-2 px-2 py-1.5 text-xs ${
-                              isMine
-                                ? "border-rose-200 bg-white/10 text-rose-50"
-                                : "border-rose-500 bg-white/70 text-stone-700"
-                            }`}
-                          >
-                            {message.reply_to.media_thumbnail_url && !message.reply_to.is_deleted && (
-                              <img
-                                src={message.reply_to.media_thumbnail_url}
-                                alt=""
-                                className="h-9 w-9 shrink-0 rounded object-cover"
+                            {message.reply_to && (
+                              <div
+                                className={`mb-2 flex items-center gap-2 rounded-lg border-l-2 px-2 py-1.5 text-xs ${isMine
+                                  ? "border-rose-200 bg-white/10 text-rose-50"
+                                  : "border-rose-500 bg-white/70 text-stone-700"
+                                  }`}
+                              >
+                                {message.reply_to.media_thumbnail_url && !message.reply_to.is_deleted && (
+                                  <img
+                                    src={message.reply_to.media_thumbnail_url}
+                                    alt=""
+                                    className="h-9 w-9 shrink-0 rounded object-cover"
+                                  />
+                                )}
+                                <span className="min-w-0">
+                                  <span className="block truncate font-semibold">{message.reply_to.sender_name}</span>
+                                  <span className="block truncate">{message.reply_to.snippet}</span>
+                                </span>
+                              </div>
+                            )}
+                            {message.message_type === "broadcast" && (
+                              <span className={`mb-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${isMine ? "bg-white/15 text-rose-100" : "bg-rose-100 text-rose-900"
+                                }`}>
+                                Announcement
+                              </span>
+                            )}
+                            {message.message_type === "payment_request" && (
+                              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-stone-900">
+                                <div className="flex items-center justify-between gap-3">
+                                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide">
+                                    <DollarSign className="h-4 w-4" /> Payment request
+                                  </span>
+                                  <span
+                                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${message.payment_status === "paid"
+                                      ? "bg-emerald-100 text-emerald-800"
+                                      : message.payment_status === "cancelled"
+                                        ? "bg-stone-200 text-stone-700"
+                                        : "bg-amber-200 text-amber-900"
+                                      }`}
+                                  >
+                                    {message.payment_status || "pending"}
+                                  </span>
+                                </div>
+                                <p className="mt-2 text-xl font-semibold">
+                                  {formatPaymentAmount(message.payment_amount_cents, message.payment_currency)}
+                                </p>
+                                {message.content && <p className="mt-1 break-words text-xs">{message.content}</p>}
+                                {!isMine && message.payment_status === "pending" && message.payment_checkout_url && (
+                                  <a
+                                    href={message.payment_checkout_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="mt-3 inline-flex w-full items-center justify-center rounded-lg bg-stone-900 px-3 py-2 text-xs font-semibold text-white hover:bg-stone-800"
+                                  >
+                                    Pay Now
+                                  </a>
+                                )}
+                              </div>
+                            )}
+                            {["call", "missed_call", "rejected_call"].includes(message.message_type) && (
+                              <>
+                                <div className="flex items-center gap-2 rounded-xl border border-stone-200 bg-white/80 px-3 py-2 text-stone-800">
+                                  {message.message_type === "call" ? (
+                                    <Phone className="h-4 w-4 text-emerald-700" />
+                                  ) : (
+                                    <PhoneOff className="h-4 w-4 text-rose-700" />
+                                  )}
+                                  <span className="text-xs font-medium">{callHistoryLabel(message, isMine)}</span>
+                                </div>
+                                {message.message_type === "call" && (
+                                  <CallTranscriptViewer
+                                    callId={message.id}
+                                    summaryStream={callSummaryStreams[message.id] || ""}
+                                    refreshKey={transcriptRefreshKey}
+                                  />
+                                )}
+                              </>
+                            )}
+                            {message.message_type === "voice" && (
+                              <VoicePlayer
+                                src={message.media_url}
+                                durationSeconds={message.duration_seconds}
+                                transcriptText={message.transcript_text}
+                                onTranscribe={message.transcript_text === null ? () => void handleVoiceTranscription(message) : undefined}
+                                transcribing={transcribingMessages.has(message.id)}
                               />
                             )}
-                            <span className="min-w-0">
-                              <span className="block truncate font-semibold">{message.reply_to.sender_name}</span>
-                              <span className="block truncate">{message.reply_to.snippet}</span>
-                            </span>
-                          </div>
-                        )}
-                        {message.message_type === "broadcast" && (
-                          <span className={`mb-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                            isMine ? "bg-white/15 text-rose-100" : "bg-rose-100 text-rose-900"
-                          }`}>
-                            Announcement
-                          </span>
-                        )}
-                        {message.message_type === "payment_request" && (
-                          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-stone-900">
-                            <div className="flex items-center justify-between gap-3">
-                              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide">
-                                <DollarSign className="h-4 w-4" /> Payment request
-                              </span>
-                              <span
-                                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                                  message.payment_status === "paid"
-                                    ? "bg-emerald-100 text-emerald-800"
-                                    : message.payment_status === "cancelled"
-                                      ? "bg-stone-200 text-stone-700"
-                                      : "bg-amber-200 text-amber-900"
-                                }`}
-                              >
-                                {message.payment_status || "pending"}
-                              </span>
-                            </div>
-                            <p className="mt-2 text-xl font-semibold">
-                              {formatPaymentAmount(message.payment_amount_cents, message.payment_currency)}
-                            </p>
-                            {message.content && <p className="mt-1 break-words text-xs">{message.content}</p>}
-                            {!isMine && message.payment_status === "pending" && message.payment_checkout_url && (
-                              <a
-                                href={message.payment_checkout_url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="mt-3 inline-flex w-full items-center justify-center rounded-lg bg-stone-900 px-3 py-2 text-xs font-semibold text-white hover:bg-stone-800"
-                              >
-                                Pay Now
-                              </a>
-                            )}
-                          </div>
-                        )}
-                        {["call", "missed_call", "rejected_call"].includes(message.message_type) && (
-                          <>
-                            <div className="flex items-center gap-2 rounded-xl border border-stone-200 bg-white/80 px-3 py-2 text-stone-800">
-                              {message.message_type === "call" ? (
-                                <Phone className="h-4 w-4 text-emerald-700" />
-                              ) : (
-                                <PhoneOff className="h-4 w-4 text-rose-700" />
+                            {(message.message_type === "image" ||
+                              (message.message_type === "broadcast" &&
+                                message.media_content_type?.startsWith("image/"))) && message.media_url && (
+                                <a href={message.media_url} target="_blank" rel="noopener noreferrer">
+                                  <img
+                                    src={message.media_url}
+                                    alt={message.media_filename || "Shared image"}
+                                    className="max-h-72 max-w-full rounded-lg object-contain"
+                                  />
+                                </a>
                               )}
-                              <span className="text-xs font-medium">{callHistoryLabel(message, isMine)}</span>
-                            </div>
-                            {message.message_type === "call" && (
-                              <CallTranscriptViewer
-                                callId={message.id}
-                                summaryStream={callSummaryStreams[message.id] || ""}
-                                refreshKey={transcriptRefreshKey}
-                              />
+                            {(message.message_type === "file" ||
+                              (message.message_type === "broadcast" &&
+                                message.media_filename &&
+                                !message.media_content_type?.startsWith("image/"))) && message.media_url && (
+                                <a
+                                  href={message.media_url}
+                                  download={message.media_filename || undefined}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className={`inline-flex max-w-full items-center gap-2 break-all underline ${isMine ? "text-rose-100" : "text-rose-800"
+                                    }`}
+                                >
+                                  <Paperclip className="h-4 w-4 shrink-0" />
+                                  {message.media_filename || "Download file"}
+                                </a>
+                              )}
+                            {(["image", "file"].includes(message.message_type) ||
+                              (message.message_type === "broadcast" && !!message.media_key)) && !message.media_url && (
+                                <p className="text-xs italic">Attachment unavailable. Storage may not be configured.</p>
+                              )}
+                            {editingMessageId === message.id ? (
+                              <div className="mt-2 space-y-2">
+                                <textarea
+                                  aria-label="Edit message"
+                                  value={editDraft}
+                                  onChange={(event) => setEditDraft(event.target.value)}
+                                  maxLength={10000}
+                                  rows={3}
+                                  className="w-full rounded-lg border border-stone-300 bg-white p-2 text-sm text-stone-900"
+                                  autoFocus
+                                />
+                                <div className="flex justify-end gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingMessageId(null);
+                                      setEditDraft("");
+                                    }}
+                                    className="rounded-lg px-2 py-1 text-xs"
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={messageActionPending === message.id || !editDraft.trim()}
+                                    onClick={() => void handleSaveEdit(message.id)}
+                                    className="rounded-lg bg-rose-700 px-3 py-1 text-xs font-semibold text-white disabled:opacity-50"
+                                  >
+                                    Save
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              message.content &&
+                              ["text", "broadcast"].includes(message.message_type) && (
+                                <p className="whitespace-pre-wrap break-words">{message.content}</p>
+                              )
                             )}
-                          </>
-                        )}
-                        {message.message_type === "voice" && (
-                          <VoicePlayer
-                            src={message.media_url}
-                            durationSeconds={message.duration_seconds}
-                            transcriptText={message.transcript_text}
-                            onTranscribe={message.transcript_text === null ? () => void handleVoiceTranscription(message) : undefined}
-                            transcribing={transcribingMessages.has(message.id)}
-                          />
-                        )}
-                        {(message.message_type === "image" ||
-                          (message.message_type === "broadcast" &&
-                            message.media_content_type?.startsWith("image/"))) && message.media_url && (
-                          <a href={message.media_url} target="_blank" rel="noopener noreferrer">
-                            <img
-                              src={message.media_url}
-                              alt={message.media_filename || "Shared image"}
-                              className="max-h-72 max-w-full rounded-lg object-contain"
-                            />
-                          </a>
-                        )}
-                        {(message.message_type === "file" ||
-                          (message.message_type === "broadcast" &&
-                            message.media_filename &&
-                            !message.media_content_type?.startsWith("image/"))) && message.media_url && (
-                          <a
-                            href={message.media_url}
-                            download={message.media_filename || undefined}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={`inline-flex max-w-full items-center gap-2 break-all underline ${
-                              isMine ? "text-rose-100" : "text-rose-800"
-                            }`}
-                          >
-                            <Paperclip className="h-4 w-4 shrink-0" />
-                            {message.media_filename || "Download file"}
-                          </a>
-                        )}
-                        {(["image", "file"].includes(message.message_type) ||
-                          (message.message_type === "broadcast" && !!message.media_key)) && !message.media_url && (
-                          <p className="text-xs italic">Attachment unavailable. Storage may not be configured.</p>
-                        )}
-                        {editingMessageId === message.id ? (
-                          <div className="mt-2 space-y-2">
-                            <textarea
-                              aria-label="Edit message"
-                              value={editDraft}
-                              onChange={(event) => setEditDraft(event.target.value)}
-                              maxLength={10000}
-                              rows={3}
-                              className="w-full rounded-lg border border-stone-300 bg-white p-2 text-sm text-stone-900"
-                              autoFocus
-                            />
-                            <div className="flex justify-end gap-2">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingMessageId(null);
-                                  setEditDraft("");
-                                }}
-                                className="rounded-lg px-2 py-1 text-xs"
-                              >
-                                Cancel
-                              </button>
-                              <button
-                                type="button"
-                                disabled={messageActionPending === message.id || !editDraft.trim()}
-                                onClick={() => void handleSaveEdit(message.id)}
-                                className="rounded-lg bg-rose-700 px-3 py-1 text-xs font-semibold text-white disabled:opacity-50"
-                              >
-                                Save
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          message.content &&
-                          ["text", "broadcast"].includes(message.message_type) && (
-                            <p className="whitespace-pre-wrap break-words">{message.content}</p>
-                          )
-                        )}
                           </div>
                         )}
                         <time
@@ -1585,21 +1581,20 @@ export default function ChatPage() {
                           <span
                             title={
                               readBy[activeConversation.id] &&
-                              Date.parse(readBy[activeConversation.id]) >= Date.parse(message.created_at)
+                                Date.parse(readBy[activeConversation.id]) >= Date.parse(message.created_at)
                                 ? "Read"
                                 : "Sent"
                             }
-                            className={`mt-0.5 flex justify-end ${
-                              readBy[activeConversation.id] &&
+                            className={`mt-0.5 flex justify-end ${readBy[activeConversation.id] &&
                               Date.parse(readBy[activeConversation.id]) >= Date.parse(message.created_at)
-                                ? "text-rose-200"
-                                : isMine
-                                  ? "text-stone-300"
-                                  : "text-stone-500"
-                            }`}
+                              ? "text-rose-200"
+                              : isMine
+                                ? "text-stone-300"
+                                : "text-stone-500"
+                              }`}
                           >
                             {readBy[activeConversation.id] &&
-                            Date.parse(readBy[activeConversation.id]) >= Date.parse(message.created_at) ? (
+                              Date.parse(readBy[activeConversation.id]) >= Date.parse(message.created_at) ? (
                               <CheckCheck className="h-3.5 w-3.5" />
                             ) : (
                               <Check className="h-3.5 w-3.5" />
@@ -1608,104 +1603,100 @@ export default function ChatPage() {
                         )}
                         {!isDeleted && editingMessageId !== message.id && (
                           <div
-                            className={`mt-2 flex items-center gap-1 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 ${
-                              isMine ? "justify-end" : "justify-start"
-                            }`}
+                            className={`mt-2 flex items-center gap-1 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 ${isMine ? "justify-end" : "justify-start"
+                              }`}
                           >
-                          <div className="relative">
+                            <div className="relative">
+                              <button
+                                type="button"
+                                aria-label={`React to ${message.sender_name}'s message`}
+                                aria-expanded={reactionMenuMessageId === message.id}
+                                onClick={() =>
+                                  setReactionMenuMessageId((current) => current === message.id ? null : message.id)
+                                }
+                                className={`rounded-lg p-1.5 ${isMine ? "text-rose-100 hover:bg-white/10" : "text-stone-500 hover:bg-stone-200"
+                                  }`}
+                              >
+                                <Smile className="h-4 w-4" />
+                              </button>
+                              {reactionMenuMessageId === message.id && (
+                                <div className="absolute bottom-full right-0 z-20 mb-2 flex gap-1 rounded-xl border border-stone-200 bg-white p-2 text-stone-900 shadow-lg">
+                                  {["❤️", "👍", "😂", "🎉", "😮", "🙏"].map((emoji) => (
+                                    <button
+                                      key={emoji}
+                                      type="button"
+                                      aria-label={`React with ${emoji}`}
+                                      onClick={() => void handleToggleReaction(message.id, emoji)}
+                                      className="rounded-lg p-1 text-lg hover:bg-stone-100"
+                                    >
+                                      {emoji}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
                             <button
                               type="button"
-                              aria-label={`React to ${message.sender_name}'s message`}
-                              aria-expanded={reactionMenuMessageId === message.id}
-                              onClick={() =>
-                                setReactionMenuMessageId((current) => current === message.id ? null : message.id)
-                              }
-                              className={`rounded-lg p-1.5 ${
-                                isMine ? "text-rose-100 hover:bg-white/10" : "text-stone-500 hover:bg-stone-200"
-                              }`}
+                              aria-label={`Reply to ${message.sender_name}`}
+                              onClick={() => {
+                                setReplyTarget(message);
+                                setReactionMenuMessageId(null);
+                              }}
+                              className={`rounded-lg p-1.5 ${isMine ? "text-rose-100 hover:bg-white/10" : "text-stone-500 hover:bg-stone-200"
+                                }`}
                             >
-                              <Smile className="h-4 w-4" />
+                              <MessageSquareReply className="h-4 w-4" />
                             </button>
-                            {reactionMenuMessageId === message.id && (
-                              <div className="absolute bottom-full right-0 z-20 mb-2 flex gap-1 rounded-xl border border-stone-200 bg-white p-2 text-stone-900 shadow-lg">
-                                {["❤️", "👍", "😂", "🎉", "😮", "🙏"].map((emoji) => (
-                                  <button
-                                    key={emoji}
-                                    type="button"
-                                    aria-label={`React with ${emoji}`}
-                                    onClick={() => void handleToggleReaction(message.id, emoji)}
-                                    className="rounded-lg p-1 text-lg hover:bg-stone-100"
-                                  >
-                                    {emoji}
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                          <button
-                            type="button"
-                            aria-label={`Reply to ${message.sender_name}`}
-                            onClick={() => {
-                              setReplyTarget(message);
-                              setReactionMenuMessageId(null);
-                            }}
-                            className={`rounded-lg p-1.5 ${
-                              isMine ? "text-rose-100 hover:bg-white/10" : "text-stone-500 hover:bg-stone-200"
-                            }`}
-                          >
-                            <MessageSquareReply className="h-4 w-4" />
-                          </button>
-                          <div className="relative">
-                            <button
-                              type="button"
-                              aria-label="More message actions"
-                              aria-expanded={messageActionMenuId === message.id}
-                              onClick={() =>
-                                setMessageActionMenuId((current) => current === message.id ? null : message.id)
-                              }
-                              className={`rounded-lg p-1.5 ${
-                                isMine ? "text-rose-100 hover:bg-white/10" : "text-stone-500 hover:bg-stone-200"
-                              }`}
-                            >
-                              <MoreHorizontal className="h-4 w-4" />
-                            </button>
-                            {messageActionMenuId === message.id && (
-                              <div className="absolute bottom-full right-0 z-30 mb-2 min-w-44 rounded-xl border border-stone-200 bg-white p-1.5 text-stone-900 shadow-lg">
-                                {canEdit && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setEditingMessageId(message.id);
-                                      setEditDraft(message.content || "");
-                                      setMessageActionMenuId(null);
-                                    }}
-                                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-stone-100"
-                                  >
-                                    <Pencil className="h-3.5 w-3.5" /> Edit message
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  disabled={messageActionPending === message.id}
-                                  onClick={() => void handleDeleteMessage(message.id, false)}
-                                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-stone-100 disabled:opacity-50"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" /> Delete for me
-                                </button>
-                                {(isMine || isAdmin) && (
+                            <div className="relative">
+                              <button
+                                type="button"
+                                aria-label="More message actions"
+                                aria-expanded={messageActionMenuId === message.id}
+                                onClick={() =>
+                                  setMessageActionMenuId((current) => current === message.id ? null : message.id)
+                                }
+                                className={`rounded-lg p-1.5 ${isMine ? "text-rose-100 hover:bg-white/10" : "text-stone-500 hover:bg-stone-200"
+                                  }`}
+                              >
+                                <MoreHorizontal className="h-4 w-4" />
+                              </button>
+                              {messageActionMenuId === message.id && (
+                                <div className="absolute bottom-full right-0 z-30 mb-2 min-w-44 rounded-xl border border-stone-200 bg-white p-1.5 text-stone-900 shadow-lg">
+                                  {canEdit && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEditingMessageId(message.id);
+                                        setEditDraft(message.content || "");
+                                        setMessageActionMenuId(null);
+                                      }}
+                                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-stone-100"
+                                    >
+                                      <Pencil className="h-3.5 w-3.5" /> Edit message
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
                                     disabled={messageActionPending === message.id}
-                                    onClick={() => void handleDeleteMessage(message.id, true)}
-                                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                                    onClick={() => void handleDeleteMessage(message.id, false)}
+                                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-stone-100 disabled:opacity-50"
                                   >
-                                    <Trash2 className="h-3.5 w-3.5" /> Delete for everyone
+                                    <Trash2 className="h-3.5 w-3.5" /> Delete for me
                                   </button>
-                                )}
-                              </div>
-                            )}
+                                  {(isMine || isAdmin) && (
+                                    <button
+                                      type="button"
+                                      disabled={messageActionPending === message.id}
+                                      onClick={() => void handleDeleteMessage(message.id, true)}
+                                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" /> Delete for everyone
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
                           </div>
-                        </div>
                         )}
                         {isDeleted && (
                           <div className="mt-2 flex justify-end gap-2">
@@ -1714,9 +1705,8 @@ export default function ChatPage() {
                                 type="button"
                                 disabled={messageActionPending === message.id}
                                 onClick={() => void handleRestoreMessage(message.id)}
-                                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs hover:bg-white/10 disabled:opacity-50 ${
-                                  isMine ? "text-rose-100" : "text-rose-800"
-                                }`}
+                                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs hover:bg-white/10 disabled:opacity-50 ${isMine ? "text-rose-100" : "text-rose-800"
+                                  }`}
                               >
                                 <RotateCcw className="h-3.5 w-3.5" /> Restore
                               </button>
@@ -1725,9 +1715,8 @@ export default function ChatPage() {
                               type="button"
                               disabled={messageActionPending === message.id}
                               onClick={() => void handleDeleteMessage(message.id, false)}
-                              className={`rounded-lg px-2 py-1 text-xs hover:bg-white/10 disabled:opacity-50 ${
-                                isMine ? "text-rose-100" : "text-stone-700"
-                              }`}
+                              className={`rounded-lg px-2 py-1 text-xs hover:bg-white/10 disabled:opacity-50 ${isMine ? "text-rose-100" : "text-stone-700"
+                                }`}
                             >
                               Delete for me
                             </button>
@@ -1742,11 +1731,10 @@ export default function ChatPage() {
                                 aria-label={`${reaction.emoji}, ${reaction.count} reactions`}
                                 title={`${reaction.count} reaction${reaction.count === 1 ? "" : "s"}`}
                                 onClick={() => void handleToggleReaction(message.id, reaction.emoji)}
-                                className={`rounded-full border px-2 py-0.5 text-xs ${
-                                  reaction.user_reacted
-                                    ? "border-rose-300 bg-rose-100 text-rose-900"
-                                    : "border-stone-300 bg-white/80 text-stone-700 hover:bg-stone-100"
-                                }`}
+                                className={`rounded-full border px-2 py-0.5 text-xs ${reaction.user_reacted
+                                  ? "border-rose-300 bg-rose-100 text-rose-900"
+                                  : "border-stone-300 bg-white/80 text-stone-700 hover:bg-stone-100"
+                                  }`}
                               >
                                 {reaction.emoji} {reaction.count}
                               </button>
@@ -1776,7 +1764,12 @@ export default function ChatPage() {
             </div>
             <form
               onSubmit={handleSend}
-              className="border-t border-stone-200 px-2 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] sm:px-4 sm:pt-4 sm:pb-[calc(env(safe-area-inset-bottom)+1rem)]"
+              className="
+    border-t border-stone-200/80
+    bg-white/85 backdrop-blur-xl
+    px-3 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]
+    sm:px-4 sm:pt-3.5 sm:pb-[calc(env(safe-area-inset-bottom)+1rem)]
+  "
             >
               <input
                 ref={fileInputRef}
@@ -1784,11 +1777,15 @@ export default function ChatPage() {
                 className="hidden"
                 onChange={(event) => void handleFileSelected(event)}
               />
+
+              {/* Reply preview */}
               {replyTarget && (
-                <div className="mb-2 flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2">
-                  <div className="min-w-0 border-l-2 border-rose-500 pl-2">
-                    <p className="text-xs font-semibold text-rose-900">Replying to {replyTarget.sender_name}</p>
-                    <p className="truncate text-xs text-stone-600">
+                <div className="mb-2.5 flex items-center justify-between gap-3 rounded-2xl border border-rose-200/80 bg-rose-50/70 px-3 py-2.5">
+                  <div className="min-w-0 flex-1 border-l-2 border-rose-500 pl-2.5">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-rose-800">
+                      Replying to {replyTarget.sender_name}
+                    </p>
+                    <p className="mt-0.5 truncate text-xs text-stone-600">
                       {replyTarget.content ||
                         replyTarget.media_filename ||
                         (replyTarget.message_type === "voice"
@@ -1804,104 +1801,207 @@ export default function ChatPage() {
                     type="button"
                     aria-label="Cancel reply"
                     onClick={() => setReplyTarget(null)}
-                    className="shrink-0 rounded-lg p-1 text-stone-500 hover:bg-rose-100 hover:text-stone-800"
+                    className="shrink-0 rounded-full p-1.5 text-stone-500 transition hover:bg-rose-100 hover:text-rose-800"
                   >
-                    <X className="h-4 w-4" />
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
               )}
-              <div className="flex items-end gap-1.5 sm:gap-2">
-              {!activePeer?.is_ai && (
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={sending}
-                  aria-label="Attach a file"
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-stone-300 text-stone-700 hover:bg-stone-100 disabled:opacity-50 sm:h-11 sm:w-11"
-                >
-                  <Paperclip className="h-4 w-4" />
-                </button>
-              )}
-              {!activePeer?.is_ai && (
-                <VoiceRecorder
-                  disabled={sending || !activeId}
-                  onSend={handleVoiceMessage}
-                />
-              )}
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setEmojiOpen((open) => !open)}
-                  aria-label="Add emoji"
-                  aria-expanded={emojiOpen}
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-stone-300 text-stone-700 hover:bg-stone-100 sm:h-11 sm:w-11"
-                >
-                  <Smile className="h-4 w-4" />
-                </button>
-                {emojiOpen && (
-                  <div className="absolute bottom-full left-0 z-10 mb-2 flex gap-1 rounded-xl border border-stone-200 bg-white p-2 shadow-lg">
-                    {["😊", "😂", "😍", "🎉", "❤️", "👍"].map((emoji) => (
+
+              {/* Composer row */}
+              <div className="flex items-end gap-2">
+                {/* Left action tray — ghost circle buttons */}
+                <div className="flex items-center gap-1">
+                  {!activePeer?.is_ai && (
+                    <>
+                      {/* Attach file */}
                       <button
-                        key={emoji}
                         type="button"
-                        aria-label={`Add ${emoji}`}
-                        onClick={() => {
-                          setDraft((current) => `${current}${emoji}`);
-                          setEmojiOpen(false);
-                        }}
-                        className="rounded-lg p-1.5 text-lg hover:bg-stone-100"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={sending}
+                        aria-label="Attach a file"
+                        title="Attach file"
+                        className="
+              inline-flex h-10 w-10 shrink-0 items-center justify-center
+              rounded-full text-stone-600
+              transition-all
+              hover:bg-stone-100 hover:text-stone-900
+              active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed
+            "
                       >
-                        {emoji}
+                        <Paperclip className="h-5 w-5" />
                       </button>
-                    ))}
+
+                      {/* Payment request */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPaymentAmount("");
+                          setPaymentDescription("");
+                          setPaymentError(null);
+                          setPaymentOpen(true);
+                        }}
+                        aria-label="Request a payment"
+                        title="Request payment"
+                        className="
+              inline-flex h-10 w-10 shrink-0 items-center justify-center
+              rounded-full text-stone-600
+              transition-all
+              hover:bg-stone-100 hover:text-stone-900
+              active:scale-95
+            "
+                      >
+                        <DollarSign className="h-5 w-5" />
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {/* THE PILL — input + emoji inside one rounded container */}
+                <div
+                  className="
+        relative flex flex-1 items-end
+        rounded-3xl border border-stone-200 bg-white
+        shadow-sm
+        transition-all
+        focus-within:border-rose-300 focus-within:ring-4 focus-within:ring-rose-100
+      "
+                >
+                  <textarea
+                    value={draft}
+                    onChange={(event) => {
+                      setDraft(event.target.value);
+                      if (activeId && Date.now() - lastTypingSentAtRef.current > 1200) {
+                        sendEvent({ type: "typing", conversation_id: activeId });
+                        lastTypingSentAtRef.current = Date.now();
+                      }
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && !event.shiftKey) {
+                        event.preventDefault();
+                        event.currentTarget.form?.requestSubmit();
+                      }
+                    }}
+                    maxLength={10000}
+                    rows={1}
+                    placeholder={activePeer?.is_ai ? "Ask EverGift Assistant…" : "Message"}
+                    className="
+          flex-1 resize-none bg-transparent
+          min-h-[2.75rem] max-h-40
+          px-4 py-3
+          text-sm text-stone-900 placeholder-stone-400
+          focus:outline-none
+          rounded-3xl
+        "
+                  />
+
+                  {/* Live typing dot */}
+                  {draft.trim().length > 0 && (
+                    <span
+                      className="pointer-events-none absolute right-12 top-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-rose-400 animate-pulse"
+                      aria-hidden
+                    />
+                  )}
+
+                  {/* Emoji button inside the pill, right side */}
+                  <div className="relative pb-1.5 pr-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setEmojiOpen((open) => !open)}
+                      aria-label="Add emoji"
+                      aria-expanded={emojiOpen}
+                      title="Emoji"
+                      className="
+            inline-flex h-9 w-9 shrink-0 items-center justify-center
+            rounded-full text-stone-500
+            transition-all
+            hover:bg-stone-100 hover:text-stone-800
+            active:scale-95
+          "
+                    >
+                      <Smile className="h-5 w-5" />
+                    </button>
+
+                    {emojiOpen && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-10"
+                          onClick={() => setEmojiOpen(false)}
+                          aria-hidden
+                        />
+                        <div className="absolute bottom-full right-0 z-20 mb-2 w-64 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xl shadow-stone-900/10">
+                          <div className="border-b border-stone-100 px-3 py-2">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                              Frequently used
+                            </p>
+                          </div>
+                          <div className="grid grid-cols-6 gap-0.5 p-2">
+                            {["😊", "😂", "😍", "🎉", "❤️", "👍", "🙏", "🔥", "💍", "🥂", "🌸", "✨"].map(
+                              (emoji) => (
+                                <button
+                                  key={emoji}
+                                  type="button"
+                                  aria-label={`Add ${emoji}`}
+                                  onClick={() => {
+                                    setDraft((current) => `${current}${emoji}`);
+                                    setEmojiOpen(false);
+                                  }}
+                                  className="rounded-lg p-1.5 text-xl transition hover:bg-stone-100"
+                                >
+                                  {emoji}
+                                </button>
+                              )
+                            )}
+                          </div>
+                        </div>
+                      </>
+                    )}
                   </div>
+                </div>
+
+                {/* Send / mic slot */}
+                {draft.trim().length > 0 ? (
+                  <button
+                    type="submit"
+                    disabled={sending}
+                    aria-label="Send message"
+                    title="Send"
+                    className="
+          inline-flex h-11 w-11 shrink-0 items-center justify-center
+          rounded-full bg-gradient-to-br from-rose-600 to-rose-700
+          text-white shadow-sm shadow-rose-900/20
+          transition-all
+          hover:-translate-y-0.5 hover:from-rose-700 hover:to-rose-800 hover:shadow-md
+          active:translate-y-0 active:scale-95
+          disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none
+        "
+                  >
+                    <Send className="h-5 w-5" />
+                  </button>
+                ) : !activePeer?.is_ai ? (
+                  <div className="shrink-0">
+                    <VoiceRecorder
+                      disabled={sending || !activeId}
+                      onSend={handleVoiceMessage}
+                    />
+                  </div>
+                ) : (
+                  <button
+                    type="submit"
+                    disabled
+                    aria-label="Send message"
+                    title="Send"
+                    className="
+          inline-flex h-11 w-11 shrink-0 items-center justify-center
+          rounded-full bg-stone-200 text-stone-400 cursor-not-allowed
+        "
+                  >
+                    <Send className="h-5 w-5" />
+                  </button>
                 )}
               </div>
-              {!activePeer?.is_ai && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPaymentAmount("");
-                    setPaymentDescription("");
-                    setPaymentError(null);
-                    setPaymentOpen(true);
-                  }}
-                  aria-label="Request a payment"
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-stone-300 text-stone-700 hover:bg-stone-100 sm:h-11 sm:w-11"
-                >
-                  <DollarSign className="h-4 w-4" />
-                </button>
-              )}
-              <textarea
-                value={draft}
-                onChange={(event) => {
-                  setDraft(event.target.value);
-                  if (activeId && Date.now() - lastTypingSentAtRef.current > 1200) {
-                    sendEvent({ type: "typing", conversation_id: activeId });
-                    lastTypingSentAtRef.current = Date.now();
-                  }
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) {
-                    event.preventDefault();
-                    event.currentTarget.form?.requestSubmit();
-                  }
-                }}
-                maxLength={10000}
-                rows={1}
-                placeholder={activePeer?.is_ai ? "Ask EverGift Assistant..." : "Write a message..."}
-                className="max-h-32 min-h-10 flex-1 resize-y rounded-xl border border-stone-300 px-3 py-2.5 text-sm focus:border-stone-900 focus:outline-none sm:min-h-11 sm:px-3.5 sm:py-3"
-              />
-              <button
-                type="submit"
-                disabled={!draft.trim() || sending}
-                aria-label="Send message"
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-stone-900 text-white hover:bg-stone-800 disabled:cursor-not-allowed disabled:opacity-50 sm:h-11 sm:w-11"
-              >
-                <Send className="h-4 w-4" />
-              </button>
-              </div>
             </form>
+
           </>
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
@@ -1970,18 +2070,16 @@ export default function ChatPage() {
                   setIsGroup(false);
                   setSelectedUserIds((previous) => previous.slice(0, 1));
                 }}
-                className={`rounded-full px-3.5 py-2 text-sm font-medium ${
-                  !isGroup ? "bg-stone-900 text-white" : "border border-stone-300 bg-white text-stone-700"
-                }`}
+                className={`rounded-full px-3.5 py-2 text-sm font-medium ${!isGroup ? "bg-stone-900 text-white" : "border border-stone-300 bg-white text-stone-700"
+                  }`}
               >
                 Direct
               </button>
               <button
                 type="button"
                 onClick={() => setIsGroup(true)}
-                className={`rounded-full px-3.5 py-2 text-sm font-medium ${
-                  isGroup ? "bg-stone-900 text-white" : "border border-stone-300 bg-white text-stone-700"
-                }`}
+                className={`rounded-full px-3.5 py-2 text-sm font-medium ${isGroup ? "bg-stone-900 text-white" : "border border-stone-300 bg-white text-stone-700"
+                  }`}
               >
                 Group
               </button>
