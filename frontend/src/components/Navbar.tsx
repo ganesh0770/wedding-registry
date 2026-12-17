@@ -214,28 +214,12 @@ export function Navbar() {
         <div className="flex items-center gap-2 md:hidden">
           {!loading && !user && (
             <Link
-              href="/signup"
-              className="rounded-full bg-stone-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-stone-800 transition"
+              href="/login"
+              className="rounded-full border border-stone-300 bg-white/70 px-3.5 py-1.5 text-xs font-medium text-stone-800 hover:bg-stone-100 transition"
             >
-              Create Registry
+              Log in
             </Link>
           )}
-          {/* <button
-            type="button"
-            onClick={() => setMobileOpen((prev) => !prev)}
-            aria-expanded={mobileOpen}
-            aria-controls="mobile-nav-drawer"
-            aria-label={
-              mobileOpen ? "Close navigation menu" : "Open navigation menu"
-            }
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-stone-200 bg-white/60 text-stone-700 hover:bg-stone-100 transition"
-          >
-            {mobileOpen ? (
-              <X className="h-5 w-5" />
-            ) : (
-              <Menu className="h-5 w-5" />
-            )}
-          </button> */}
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
@@ -245,8 +229,8 @@ export function Navbar() {
               mobileOpen ? "Close navigation menu" : "Open navigation menu"
             }
             className={`relative inline-flex h-[26px] w-[26px] touch-manipulation items-center justify-center rounded-[10px] ring-1 backdrop-blur-md transition-colors duration-200 [-webkit-tap-highlight-color:transparent] before:absolute before:-inset-2.5 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 motion-reduce:transition-none md:hidden ${mobileOpen
-                ? "bg-stone-900 text-white ring-stone-900"
-                : "bg-white/70 text-stone-900 ring-stone-900/10 active:bg-white"
+              ? "bg-stone-900 text-white ring-stone-900"
+              : "bg-white/70 text-stone-900 ring-stone-900/10 active:bg-white"
               }`}
           >
             <span aria-hidden="true" className="relative block h-2 w-3">
@@ -256,8 +240,8 @@ export function Navbar() {
               />
               <span
                 className={`absolute left-0 h-[1.5px] rounded-full bg-current transition-all duration-200 ease-out motion-reduce:transition-none ${mobileOpen
-                    ? "top-1/2 w-3 -translate-y-1/2 -rotate-45"
-                    : "top-1.5 w-[7px]"
+                  ? "top-1/2 w-3 -translate-y-1/2 -rotate-45"
+                  : "top-1.5 w-[7px]"
                   }`}
               />
             </span>
@@ -329,24 +313,16 @@ export function Navbar() {
                   <span className="truncate">{user.full_name}</span>
                 </Link>}
                 <div className="pt-2">
-                  {/* <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="flex w-full items-center justify-center gap-2 rounded-full border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-800 hover:bg-stone-100"
-                  >
-                    <LogOut className="h-4 w-4" />
-                    <span>Sign out</span>
-                  </button> */}
                 </div>
               </>
             ) : !loading ? (
               <div className="flex flex-col gap-2 pt-2">
-                <Link
+                {/* <Link
                   href="/login"
                   className="flex w-full items-center justify-center rounded-full border border-stone-300 px-4 py-2.5 text-center hover:bg-stone-100"
                 >
                   Log in
-                </Link>
+                </Link> */}
                 <Link
                   href="/signup"
                   className="flex w-full items-center justify-center rounded-full bg-stone-900 px-4 py-2.5 text-center text-white hover:bg-stone-800"
