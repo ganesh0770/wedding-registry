@@ -78,11 +78,13 @@ export function Navbar() {
     pathname === href || pathname.startsWith(`${href}/`);
 
   const linkClass = (href: string) =>
-    `inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
+    `inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors hover:underline hover:decoration-red-600 hover:underline-offset-4 ${
       isActive(href)
         ? "bg-rose-50 text-rose-900"
         : "text-stone-700 hover:bg-stone-100"
     }`;
+
+
 
   const mobileLinkClass = (href: string) =>
     `flex w-full items-center gap-3 rounded-xl px-3 py-3.5 text-sm font-medium transition-colors ${
@@ -140,7 +142,11 @@ const primaryLinks = user
     <>
       {/* ================= HEADER ================= */}
 
-      <header className="sticky top-0 z-40 w-full bg-[#FAF8F5]/95 backdrop-blur-xl">
+      {/* Transparent */}
+      {/* <header className="sticky top-0 z-40 w-full bg-[#FAF8F5]/95 backdrop-blur-xl"> */}
+
+      {/* Transparent */}
+      <header className="sticky top-0 z-40 w-full bg-transparent border-b border-transparent"> 
 
           <div className="flex h-16 w-full items-center gap-3 px-3 sm:px-6 lg:px-8">
 
@@ -193,7 +199,8 @@ md:hidden"
           {/* DESKTOP BRAND */}
 
           <Link
-            href="/"
+
+            href="/dashboard"
             className="hidden shrink-0 items-center gap-2.5 text-stone-900 md:flex"
           >
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-rose-900 text-white">
@@ -208,61 +215,61 @@ md:hidden"
           {/* DESKTOP NAVIGATION */}
 
           <nav
-            aria-label="Primary navigation"
-            className="ml-auto hidden items-center gap-2 md:flex"
+  aria-label="Primary navigation"
+  className="ml-auto hidden items-center gap-2 md:flex"
+>
+  {loading ? (
+    <span className="text-sm text-stone-400">
+      Loading...
+    </span>
+  ) : (
+    <>
+      {primaryLinks.map(({ href, label, Icon }) => (
+        <Link
+          key={`${href}-${label}`}
+          href={href}
+          className={linkClass(href)}
+        >
+          {label}
+        </Link>
+      ))}
+
+      {user && !user.is_workspace_guest ? (
+        <Link
+          href="/profile"
+          className={linkClass("/profile")}
+        >
+          <UserCircle className="h-4 w-4" />
+          <span className="max-w-[160px] truncate">
+            {user.full_name}
+          </span>
+        </Link>
+      ) : user?.is_workspace_guest ? (
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="rounded-xl border border-stone-300 px-3 py-2 text-sm hover:underline hover:decoration-red-600 hover:underline-offset-4"
+        >
+          Sign out
+        </button>
+      ) : (
+        <>
+          <Link href="/login" className={linkClass("/login")}>
+            Log in
+          </Link>
+
+          <Link
+            href="/signup"
+            className="rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-medium text-white hover:underline hover:decoration-red-500 hover:underline-offset-4"
           >
-            {loading ? (
-              <span className="text-sm text-stone-400">
-                Loading...
-              </span>
-            ) : (
-              <>
-{primaryLinks.map(({ href, label, Icon }) => (
-  <Link
-    key={`${href}-${label}`}
-    href={href}
-    className={linkClass(href)}
-  >
-    <Icon className="h-4 w-4" />
-    {label}
-  </Link>
-))}
+            Sign up
+          </Link>
+        </>
+      )}
+    </>
+  )}
+</nav>
 
-                {user && !user.is_workspace_guest ? (
-                  <Link
-                    href="/profile"
-                    className={linkClass("/profile")}
-                  >
-                    <UserCircle className="h-4 w-4" />
-                    <span className="max-w-[160px] truncate">
-                      {user.full_name}
-                    </span>
-                  </Link>
-                ) : user?.is_workspace_guest ? (
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="rounded-xl border border-stone-300 px-3 py-2 text-sm"
-                  >
-                    Sign out
-                  </button>
-                ) : (
-                  <>
-                    <Link href="/login" className={linkClass("/login")}>
-                      Log in
-                    </Link>
-
-                    <Link
-                      href="/signup"
-                      className="rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-medium text-white"
-                    >
-                      Create Registry
-                    </Link>
-                  </>
-                )}
-              </>
-            )}
-          </nav>
 
           {/* MOBILE LOGIN */}
 
