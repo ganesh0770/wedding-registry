@@ -35,6 +35,22 @@ textarea {
   font: inherit;
 }
 
+input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]),
+select,
+textarea {
+  border: 0 !important;
+}
+
+input:focus,
+input:focus-visible,
+select:focus,
+select:focus-visible,
+textarea:focus,
+textarea:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
 button,
 [role="button"],
 a {
@@ -50,6 +66,15 @@ table {
   max-width: 100%;
 }
 
+.scrollbar-hidden {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-hidden::-webkit-scrollbar {
+  display: none;
+}
+
 pre,
 code {
   overflow-wrap: anywhere;
@@ -58,6 +83,10 @@ code {
 @media (max-width: 640px) {
   body > main > :is(main, div, section):first-child {
     padding-top: 1rem !important;
+  }
+
+  body > main > .chat-root:first-child {
+    padding-top: 0 !important;
   }
 
   h1 {

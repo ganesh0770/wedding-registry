@@ -1,5 +1,4 @@
-import { ApiError } from "@/lib/api";
-import { getChatMediaUploadUrl } from "@/lib/chat-api";
+import { apiFetch, ApiError } from "@/lib/api";
 
 const MAX_CHAT_MEDIA_SIZE = 25 * 1024 * 1024;
 
@@ -15,39 +14,22 @@ async function uploadMediaObject(file: Blob, filename: string, contentType: stri
   if (file.size > MAX_CHAT_MEDIA_SIZE) {
     throw new Error(`${label} must be 25 MB or smaller.`);
   }
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    let upload;
-    try {
-      upload = await getChatMediaUploadUrl(filename, contentType);
-    } catch (error) {
-      if (error instanceof ApiError && error.code === "STORAGE_NOT_CONFIGURED") {
-        throw new Error("Chat media storage is not configured yet.");
-      }
-      throw error;
+  const body = new FormData();
+  body.append("file", file, filename);
+  try {
+    const uploaded = await apiFetch<{
+      media_key: string;
+      media_filename: string;
+      media_content_type: string;
+      media_size: number;
+    }>("/chat/media/upload", { method: "POST", body });
+    return uploaded.media_key;
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "STORAGE_NOT_CONFIGURED") {
+      throw new Error("Chat media storage is not configured on this server.");
     }
-
-    let response: Response;
-    try {
-      response = await fetch(upload.upload_url, {
-        method: "PUT",
-        headers: { "Content-Type": contentType },
-        body: file,
-      });
-    } catch {
-      throw new Error(`${label} upload failed. Check the storage bucket CORS settings and try again.`);
-    }
-    if (response.ok) {
-      return upload.key;
-    }
-    if (response.status === 403 && attempt === 0) continue;
-    throw new Error(
-      response.status === 403
-        ? "The upload link was rejected. Please try uploading again."
-        : `${label} upload failed (HTTP ${response.status}).`
-    );
+    throw error instanceof Error ? error : new Error(`${label} upload failed.`);
   }
-
-  throw new Error(`Could not upload the selected ${label.toLowerCase()}.`);
 }
 
 export async function uploadChatMedia(file: File): Promise<UploadedChatMedia> {

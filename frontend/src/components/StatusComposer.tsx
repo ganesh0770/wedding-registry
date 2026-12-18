@@ -73,11 +73,11 @@ export default function StatusComposer({ onClose, onCreated }: StatusComposerPro
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-stone-950/60 p-3 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm sm:p-4">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-stone-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4">
       <form
         onSubmit={handleSubmit}
         aria-labelledby="status-composer-heading"
-        className="max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-2xl bg-[#FAF8F5] p-5 shadow-2xl sm:p-6"
+        className="max-h-[100dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-[#FAF8F5] px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl sm:p-6"
       >
         <div className="flex items-start justify-between gap-4">
           <div>

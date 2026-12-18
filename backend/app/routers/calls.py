@@ -29,8 +29,9 @@ from app.models import (
     Message,
     User,
 )
-from app.routers.chat import _openai_content_stream, _storage_client, _storage_is_configured
+from app.routers.chat import _openai_content_stream, _storage_client
 from app.schemas import StrictBase
+from app.storage import r2_private_storage_configured
 
 router = APIRouter(prefix="/calls", tags=["calls"])
 logger = logging.getLogger(__name__)
@@ -39,6 +40,12 @@ PART_SIZE_BYTES = 5 * 1024 * 1024
 MAX_RECORDING_BYTES = 5 * 1024 * 1024 * 1024
 TRANSCRIPTION_SEGMENT_SECONDS = 600
 RETENTION_GRACE_DAYS = 7
+
+
+def _call_storage_is_configured() -> bool:
+    # Call recordings require multipart object storage; local chat media storage
+    # does not implement the R2 multipart APIs used by this router.
+    return r2_private_storage_configured()
 
 
 def _schedule_background_task(coroutine) -> None:
@@ -190,7 +197,7 @@ async def _create_multipart_upload(media_key: str, content_type: str) -> str:
 
 
 async def _abort_multipart_upload(recording: CallRecording) -> None:
-    if not _storage_is_configured():
+    if not _call_storage_is_configured():
         return
     try:
         await asyncio.to_thread(
@@ -284,7 +291,7 @@ async def start_recording(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    if not _storage_is_configured():
+    if not _call_storage_is_configured():
         raise AppError(503, "STORAGE_NOT_CONFIGURED", "Call recording storage is not configured.")
     if not (
         payload.content_type.startswith("audio/webm")
@@ -517,7 +524,7 @@ async def get_recording(
     await _load_call(db, call_id, user.id)
     recording = await _get_recording(db, call_id)
     media_url = None
-    if recording.status in {"processing", "ready", "transcription_failed"} and _storage_is_configured():
+    if recording.status in {"processing", "ready", "transcription_failed"} and _call_storage_is_configured():
         try:
             media_url = await asyncio.to_thread(
                 _storage_client().generate_presigned_url,
@@ -1076,7 +1083,7 @@ async def run_recording_retention_once() -> None:
             recording.purge_after = now + timedelta(days=RETENTION_GRACE_DAYS)
         await db.commit()
 
-    if not _storage_is_configured():
+    if not _call_storage_is_configured():
         return
     async with AsyncSessionLocal() as db:
         ready_to_purge = (

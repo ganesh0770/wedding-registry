@@ -9,9 +9,13 @@ from app.config import settings
 LOCAL_MEDIA_DIR = Path(__file__).resolve().parent.parent / "uploads"
 
 
-def r2_storage_configured() -> bool:
-    values = (settings.R2_ACCESS_KEY_ID, settings.R2_SECRET_ACCESS_KEY, settings.R2_BUCKET_NAME, settings.R2_PUBLIC_URL)
+def r2_private_storage_configured() -> bool:
+    values = (settings.R2_ACCESS_KEY_ID, settings.R2_SECRET_ACCESS_KEY, settings.R2_BUCKET_NAME, settings.R2_REGION)
     return all(value and not value.startswith("your-") for value in values)
+
+
+def r2_storage_configured() -> bool:
+    return r2_private_storage_configured() and bool(settings.R2_PUBLIC_URL) and not settings.R2_PUBLIC_URL.startswith("your-")
 
 
 def uses_local_media() -> bool:
@@ -46,7 +50,7 @@ def upload_public_object(key: str, content_type: str, body: bytes) -> None:
         local_path.parent.mkdir(parents=True, exist_ok=True)
         local_path.write_bytes(body)
         return
-    if not r2_storage_configured():
+    if not r2_private_storage_configured():
         raise RuntimeError("R2 storage credentials and bucket settings are required outside development.")
     get_s3_client().put_object(
         Bucket=settings.R2_BUCKET_NAME,
@@ -55,6 +59,36 @@ def upload_public_object(key: str, content_type: str, body: bytes) -> None:
         ContentType=content_type,
         CacheControl="public, max-age=31536000, immutable",
     )
+
+
+def upload_private_object(key: str, content_type: str, body: bytes) -> None:
+    """Upload a private chat or status attachment without public cache metadata."""
+    if uses_local_media():
+        local_path = LOCAL_MEDIA_DIR / key
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        local_path.write_bytes(body)
+        return
+    if not r2_private_storage_configured():
+        raise RuntimeError("R2 storage credentials and bucket settings are required outside development.")
+    get_s3_client().put_object(
+        Bucket=settings.R2_BUCKET_NAME,
+        Key=key,
+        Body=body,
+        ContentType=content_type,
+    )
+
+
+def delete_storage_object(key: str) -> None:
+    """Delete a media object from local development storage or R2."""
+    if uses_local_media():
+        local_path = (LOCAL_MEDIA_DIR / key).resolve()
+        if LOCAL_MEDIA_DIR.resolve() not in local_path.parents:
+            raise ValueError("Invalid media key.")
+        local_path.unlink(missing_ok=True)
+        return
+    if not r2_private_storage_configured():
+        raise RuntimeError("R2 storage credentials and bucket settings are required outside development.")
+    get_s3_client().delete_object(Bucket=settings.R2_BUCKET_NAME, Key=key)
 
 
 def generate_presigned_download(key: str, expires_in: int = 3600) -> str:

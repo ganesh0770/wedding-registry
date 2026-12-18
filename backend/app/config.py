@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     R2_BUCKET_NAME: str = ""
     R2_PUBLIC_URL: str = ""
     LOCAL_MEDIA_BASE_URL: str = "http://localhost:8000/media"
+    LOCAL_CHAT_MEDIA_BASE_URL: str = "http://localhost:8000/api/v1/chat/media"
     OPENAI_API_KEY: str = ""
     OPENAI_MODEL: str = "gpt-4o-mini"
     WHISPER_MODEL: str = "whisper-1"

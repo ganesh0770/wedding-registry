@@ -264,13 +264,6 @@ export function requestChatPayment(
   });
 }
 
-export function getChatMediaUploadUrl(filename: string, contentType: string) {
-  return apiFetch<{ upload_url: string; key: string; expires_in: number }>(
-    `/chat/media/presign?filename=${encodeURIComponent(filename)}&content_type=${encodeURIComponent(contentType)}`,
-    { method: "POST" }
-  );
-}
-
 export function markChatConversationRead(conversationId: string) {
   return apiFetch<{ conversation_id: string; last_read_at: string }>(
     `/chat/conversations/${encodeURIComponent(conversationId)}/read`,

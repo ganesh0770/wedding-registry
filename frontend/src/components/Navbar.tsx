@@ -168,21 +168,13 @@ export function Navbar() {
             aria-expanded={mobileOpen}
             aria-controls="mobile-navigation-drawer"
             aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
-            className="relative z-50 flex h-11 w-11 shrink-0
-items-center justify-center rounded-xl
-border border-transparent
-bg-transparent text-stone-900
-shadow-none transition-all duration-300
-hover:bg-white/60
-focus-visible:outline-none
-focus-visible:ring-2 focus-visible:ring-rose-800
-md:hidden"
+            className="relative z-50 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-stone-900 shadow-none transition hover:bg-stone-900/5 focus-visible:ring-2 focus-visible:ring-rose-800 md:hidden"
           >
             <span className="relative block h-5 w-6">
               {/* First line */}
 
               <span
-                className={`absolute left-0 top-[5px] h-[2px] w-4 rounded-full bg-stone-900 transition-all duration-300 ${
+                  className={`absolute left-0 top-[5px] h-[2px] w-[60%] rounded-full bg-stone-900 transition-all duration-300 ${
                   mobileOpen ? "translate-y-[4px] rotate-45" : ""
                 }`}
               />
@@ -234,12 +226,16 @@ md:hidden"
                 ))}
 
                 {user && !user.is_workspace_guest ? (
-                  <Link href="/profile" className={linkClass("/profile")}>
-                    <UserCircle className="h-4 w-4" />
-                    <span className="max-w-[160px] truncate">
-                      {user.full_name}
-                    </span>
-                  </Link>
+                  <>
+                    <Link href="/profile" className={linkClass("/profile")}>
+                      <UserCircle className="h-4 w-4" />
+                      <span className="max-w-[160px] truncate">{user.full_name}</span>
+                    </Link>
+                    <Link href="/security" className={linkClass("/security")}>
+                      <ShieldCheck className="h-4 w-4" />
+                      Security
+                    </Link>
+                  </>
                 ) : user?.is_workspace_guest ? (
                   <button
                     type="button"
@@ -271,7 +267,7 @@ md:hidden"
           {!loading && !user && (
             <Link
               href={authHref("/login")}
-              className="ml-auto rounded-full border border-stone-300 bg-white px-3.5 py-1.5 text-xs font-medium text-stone-800 md:hidden"
+              className="ml-auto rounded-full border border-stone-200 bg-white/95 px-4 py-2 text-sm font-medium text-stone-800 shadow-md shadow-stone-900/10 backdrop-blur hover:bg-white md:hidden"
             >
               Log in
             </Link>
@@ -312,13 +308,12 @@ md:hidden"
 
         <div className="flex shrink-0 items-center justify-between border-b border-stone-200 px-5 py-5">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-rose-800">
-              EverGift Menu
-            </p>
-
-            <h2 className="mt-1 truncate font-serif text-xl text-stone-900">
-              {user?.full_name || "Welcome"}
+            <h2 className="truncate font-serif text-xl text-stone-900">
+              Welcome to EverGift
             </h2>
+            <p className="mt-0.5 truncate text-xs text-stone-500">
+              {user?.full_name || "Your celebration starts here"}
+            </p>
           </div>
 
           {/* SIDEBAR COLLAPSE / CLOSE BUTTON */}
@@ -337,10 +332,6 @@ md:hidden"
         {/* SCROLLABLE MENU CONTENT */}
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5">
-          <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-widest text-stone-400">
-            Main Menu
-          </p>
-
           <nav aria-label="Mobile main navigation" className="space-y-1.5">
             {loading ? (
               <p className="px-3 py-3 text-sm text-stone-500">
@@ -380,7 +371,6 @@ md:hidden"
                 tabIndex={mobileOpen ? 0 : -1}
                 className={mobileLinkClass("/login")}
               >
-                <UserCircle className="h-5 w-5" />
                 Log in
               </Link>
             )}
@@ -516,7 +506,7 @@ md:hidden"
 
                     {!user.is_workspace_guest && (
                       <Link
-                        href="/profile#security"
+                        href="/security"
                         onClick={closeMenu}
                         className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-stone-700 transition hover:bg-stone-100"
                       >

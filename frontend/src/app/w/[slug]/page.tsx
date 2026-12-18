@@ -74,7 +74,7 @@ export default function PublicRegistryPage({ params }: { params: Promise<{ slug:
 
   return (
     <div className="pb-20">
-      <section className="border-b border-stone-200 bg-gradient-to-b from-[#F4EDE4] to-[#FAF8F5] px-4 py-14 text-center sm:px-6">
+      <section className="flex min-h-[calc(100dvh-4rem)] items-center justify-center border-b border-stone-200 bg-gradient-to-b from-[#F4EDE4] to-[#FAF8F5] px-4 py-8 text-center sm:px-6 sm:py-14">
         <div className="mx-auto max-w-3xl">
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-rose-800">Wedding Registry</p>
           <h1 className="mt-3 break-words font-serif text-3xl tracking-tight text-stone-900 sm:text-6xl">
@@ -108,12 +108,6 @@ export default function PublicRegistryPage({ params }: { params: Promise<{ slug:
                   className="inline-flex items-center gap-2 rounded-full border border-rose-300 bg-white px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-rose-900 hover:bg-rose-50"
                 >
                   Sign in to track your gifts
-                </Link>
-                <Link
-                  href={`/signup?next=${encodeURIComponent(`/w/${slug}`)}`}
-                  className="text-xs font-medium text-stone-600 underline underline-offset-4 hover:text-stone-900"
-                >
-                  Create an account
                 </Link>
               </>
             )}

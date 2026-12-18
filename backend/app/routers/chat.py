@@ -7,14 +7,11 @@ import uuid as uuid_module
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from functools import lru_cache
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
-import boto3
 import httpx
-from botocore.config import Config
-from botocore.exceptions import BotoCoreError
-from fastapi import APIRouter, Depends, Query, Request, WebSocket, WebSocketDisconnect, status
+from fastapi import APIRouter, Depends, File, Query, Request, UploadFile, WebSocket, WebSocketDisconnect, status
+from fastapi.responses import FileResponse
 from pydantic import ValidationError
 from slowapi.util import get_remote_address
 from sqlalchemy import and_, delete, func, or_, select, update
@@ -39,6 +36,7 @@ from app.models import (
     User,
     WeddingEvent,
     WorkspaceGuestAccess,
+    Status,
 )
 from app.push_notifications import send_push_to_user
 from app.schemas import (
@@ -55,7 +53,15 @@ from app.schemas import (
     ReplyPreviewDTO,
 )
 from app.security import ACCESS_COOKIE_NAME, decode_access_token
-from app.storage import generate_presigned_download, generate_presigned_upload
+from app.storage import (
+    LOCAL_MEDIA_DIR,
+    delete_storage_object,
+    generate_presigned_download,
+    get_s3_client,
+    r2_private_storage_configured,
+    upload_private_object,
+    uses_local_media,
+)
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 websocket_router = APIRouter(prefix="/chat", tags=["chat"])
@@ -64,7 +70,12 @@ AI_FALLBACK_RESPONSE = "I'm here to help with your EverGift registry. Add an OPE
 
 
 def _storage_is_configured() -> bool:
-    return all((settings.R2_ACCOUNT_ID, settings.R2_ACCESS_KEY_ID, settings.R2_SECRET_ACCESS_KEY, settings.R2_BUCKET_NAME))
+    return r2_private_storage_configured() or uses_local_media()
+
+
+def _storage_client():
+    """Keep shared R2 call-recording routes using the configured S3 client."""
+    return get_s3_client()
 
 
 def _reaction_rate_limit_key(request: Request) -> str:
@@ -76,28 +87,14 @@ def _reaction_rate_limit_key(request: Request) -> str:
     return f"user:{user_id}" if user_id else get_remote_address(request)
 
 
-@lru_cache(maxsize=1)
-def _storage_client():
-    if not _storage_is_configured():
-        raise AppError(503, "STORAGE_NOT_CONFIGURED", "Chat file storage is not configured.")
-    return boto3.client(
-        "s3",
-        endpoint_url=f"https://{settings.R2_ACCOUNT_ID}.r2.cloudflarestorage.com",
-        aws_access_key_id=settings.R2_ACCESS_KEY_ID,
-        aws_secret_access_key=settings.R2_SECRET_ACCESS_KEY,
-        region_name="auto",
-        config=Config(signature_version="s3v4"),
-    )
-
-
 def _presigned_media_url(media_key: str) -> str:
+    if uses_local_media():
+        return f"{settings.LOCAL_CHAT_MEDIA_BASE_URL.rstrip('/')}/{quote(media_key, safe='/')}"
+    if not r2_private_storage_configured():
+        raise AppError(503, "STORAGE_NOT_CONFIGURED", "Chat file storage is not configured.")
     try:
-        return _storage_client().generate_presigned_url(
-            "get_object",
-            Params={"Bucket": settings.R2_BUCKET_NAME, "Key": media_key},
-            ExpiresIn=3600,
-        )
-    except BotoCoreError as error:
+        return generate_presigned_download(media_key)
+    except Exception as error:
         raise AppError(503, "STORAGE_UNAVAILABLE", "Could not create a secure download link.") from error
 
 
@@ -400,9 +397,8 @@ def _message_dto(
     reactions: list[MessageReactionGroupDTO] | None = None,
 ) -> ChatMessageDTO:
     if message.media_key and media_url is None and _storage_is_configured():
-        # media_url = _presigned_media_url(message.media_key)
         try:
-            media_url = generate_presigned_download(message.media_key)
+            media_url = _presigned_media_url(message.media_key)
         except Exception:
             media_url = None
     return ChatMessageDTO(
@@ -693,12 +689,8 @@ async def purge_expired_message_backups_once() -> None:
                     backup.payload = {"media_key": media_key}
                     continue
                 try:
-                    await asyncio.to_thread(
-                        _storage_client().delete_object,
-                        Bucket=settings.R2_BUCKET_NAME,
-                        Key=media_key,
-                    )
-                except BotoCoreError:
+                    await asyncio.to_thread(delete_storage_object, media_key)
+                except Exception:
                     logger.exception("Could not purge an expired deleted message attachment.")
                     backup.payload = {"media_key": media_key}
                     continue
@@ -1140,22 +1132,74 @@ async def list_conversations(
 #     return {"upload_url": upload_url, "key": media_key, "expires_in": 600}
 
 
-@router.post("/media/presign")
-async def presign_media_upload(
-    filename: str,
-    content_type: str,
+MAX_CHAT_MEDIA_SIZE = 25 * 1024 * 1024
+
+
+@router.post("/media/upload")
+async def upload_chat_media(
+    file: UploadFile = File(...),
     user: User = Depends(get_current_user),
 ):
-    if not settings.R2_ACCOUNT_ID:
-        raise AppError(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            "STORAGE_NOT_CONFIGURED",
-            "Media storage is not configured.",
+    content_type = (file.content_type or "application/octet-stream").lower()
+    if not re.fullmatch(r"[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+", content_type):
+        raise AppError(422, "INVALID_CONTENT_TYPE", "The selected file has an unsupported content type.")
+    body = await file.read(MAX_CHAT_MEDIA_SIZE + 1)
+    if len(body) > MAX_CHAT_MEDIA_SIZE:
+        raise AppError(413, "MEDIA_TOO_LARGE", "Chat attachments must be 25 MB or smaller.")
+    if not body:
+        raise AppError(422, "EMPTY_MEDIA", "Choose a file to upload.")
+    if not _storage_is_configured():
+        raise AppError(503, "STORAGE_NOT_CONFIGURED", "Chat media storage is not configured.")
+
+    filename = _safe_filename(file.filename or "upload")
+    media_key = f"chat/{user.id}/{uuid_module.uuid4()}_{filename}"
+    try:
+        await asyncio.to_thread(upload_private_object, media_key, content_type, body)
+    except Exception as error:
+        logger.exception("Chat attachment upload failed for user %s.", user.id)
+        raise AppError(503, "STORAGE_UNAVAILABLE", "Could not upload this attachment. Check the server storage configuration.") from error
+    return {
+        "media_key": media_key,
+        "media_filename": filename,
+        "media_content_type": content_type,
+        "media_size": len(body),
+    }
+
+
+@router.get("/media/{media_key:path}")
+async def download_local_chat_media(
+    media_key: str,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if not uses_local_media() or ".." in media_key.split("/"):
+        raise AppError(404, "MEDIA_NOT_FOUND", "This attachment is unavailable.")
+
+    result = await db.execute(
+        select(Message.media_content_type)
+        .join(ConversationParticipant, ConversationParticipant.conversation_id == Message.conversation_id)
+        .where(
+            Message.media_key == media_key,
+            Message.deleted_at.is_(None),
+            ConversationParticipant.user_id == user.id,
         )
-    safe_name = "".join(c for c in filename if c.isalnum() or c in "._-")[:100]
-    key = f"chat/{user.id}/{uuid_module.uuid4()}_{safe_name}"
-    upload_url = generate_presigned_upload(key, content_type)
-    return {"upload_url": upload_url, "key": key}
+    )
+    content_type = result.scalar_one_or_none()
+    if content_type is None:
+        status_result = await db.execute(
+            select(Status.media_content_type).where(
+                Status.media_key == media_key,
+                Status.expires_at > datetime.now(UTC),
+            )
+        )
+        content_type = status_result.scalar_one_or_none()
+    if content_type is None:
+        raise AppError(404, "MEDIA_NOT_FOUND", "This attachment is unavailable.")
+
+    path = (LOCAL_MEDIA_DIR / media_key).resolve()
+    if LOCAL_MEDIA_DIR.resolve() not in path.parents or not path.is_file():
+        raise AppError(404, "MEDIA_NOT_FOUND", "This attachment is unavailable.")
+    return FileResponse(path, media_type=content_type)
 
 
 @router.post("/ai/start")
@@ -1797,15 +1841,24 @@ async def transcribe_voice_message(
         raise AppError(503, "STORAGE_NOT_CONFIGURED", "Voice message storage is unavailable.")
 
     try:
-        media_url = _presigned_media_url(message.media_key)
+        audio_data = bytearray()
+        if uses_local_media():
+            local_path = (LOCAL_MEDIA_DIR / message.media_key).resolve()
+            if LOCAL_MEDIA_DIR.resolve() not in local_path.parents:
+                raise RuntimeError("INVALID_LOCAL_MEDIA_PATH")
+            audio_data.extend(await asyncio.to_thread(local_path.read_bytes))
+        else:
+            media_url = _presigned_media_url(message.media_key)
+            async with httpx.AsyncClient(timeout=90) as client:
+                async with client.stream("GET", media_url) as media_response:
+                    media_response.raise_for_status()
+                    async for chunk in media_response.aiter_bytes():
+                        if len(audio_data) + len(chunk) > 25 * 1024 * 1024:
+                            raise RuntimeError("VOICE_FILE_TOO_LARGE")
+                        audio_data.extend(chunk)
+        if len(audio_data) > 25 * 1024 * 1024:
+            raise RuntimeError("VOICE_FILE_TOO_LARGE")
         async with httpx.AsyncClient(timeout=90) as client:
-            audio_data = bytearray()
-            async with client.stream("GET", media_url) as media_response:
-                media_response.raise_for_status()
-                async for chunk in media_response.aiter_bytes():
-                    if len(audio_data) + len(chunk) > 25 * 1024 * 1024:
-                        raise RuntimeError("VOICE_FILE_TOO_LARGE")
-                    audio_data.extend(chunk)
             transcription = None
             for attempt in range(3):
                 response = await client.post(

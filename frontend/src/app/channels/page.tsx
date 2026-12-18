@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Users } from "lucide-react";
+import { ArrowLeft, Plus, Users } from "lucide-react";
 import ChannelNavigation from "@/components/ChannelNavigation";
 import { ApiError } from "@/lib/api";
 import {
@@ -122,8 +122,11 @@ export default function ChannelsPage() {
 
   return (
     <div className="mx-auto grid max-w-7xl gap-5 px-4 py-6 sm:px-6 md:grid-cols-[260px_minmax(0,1fr)]">
-      <ChannelNavigation />
+      <ChannelNavigation compact />
       <main className="min-w-0">
+        <Link href="/dashboard" className="mb-3 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-medium text-stone-600 hover:bg-stone-100 hover:text-stone-900">
+          <ArrowLeft className="h-4 w-4" /> Back
+        </Link>
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-rose-800">

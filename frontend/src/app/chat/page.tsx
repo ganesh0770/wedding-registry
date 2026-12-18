@@ -10,7 +10,7 @@ import StatusComposer from "@/components/StatusComposer";
 import StatusViewer from "@/components/StatusViewer";
 import { VoicePlayer } from "@/components/VoicePlayer";
 import { VoiceRecorder } from "@/components/VoiceRecorder";
-import { ApiError } from "@/lib/api";
+import { ApiError, apiFetch } from "@/lib/api";
 import { createPortal } from "react-dom";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -27,7 +27,6 @@ import {
   markChatConversationRead,
   removeChatParticipant,
   requestChatPayment,
-  restoreChatMessage,
   searchChatUsers,
   sendChatMessage,
   sendChatMessagePayload,
@@ -60,7 +59,6 @@ import {
   Bell,
   BellOff,
   Camera,
-  History,
   MapPin,
   Check,
   CheckCheck,
@@ -74,7 +72,6 @@ import {
   Phone,
   PhoneOff,
   Plus,
-  RotateCcw,
   Send,
   Smile,
   Sparkles,
@@ -199,7 +196,10 @@ export default function ChatPage() {
     new Set(),
   );
   const [startingAI, setStartingAI] = useState(false);
+  const [pullRefreshing, setPullRefreshing] = useState(false);
+  const pullStartYRef = useRef<number | null>(null);
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const [notificationsConfigured, setNotificationsConfigured] = useState(false);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [paymentAmount, setPaymentAmount] = useState("");
@@ -216,7 +216,6 @@ export default function ChatPage() {
   const [creating, setCreating] = useState(false);
   const [peopleError, setPeopleError] = useState<string | null>(null);
   const [phoneInvite, setPhoneInvite] = useState("");
-  const [callHistoryOnly, setCallHistoryOnly] = useState(false);
   const [sharingLocation, setSharingLocation] = useState(false);
   const [contactShareOpen, setContactShareOpen] = useState(false);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
@@ -303,6 +302,26 @@ export default function ChatPage() {
     setMyStatuses(own);
     return { feed, own };
   }, []);
+
+  const handlePullStart = useCallback((event: React.TouchEvent<HTMLElement>) => {
+    const scrollRegion = (event.target as HTMLElement).closest(".conversation-list-scroll") as HTMLElement | null;
+    pullStartYRef.current = scrollRegion?.scrollTop === 0 ? event.touches[0]?.clientY ?? null : null;
+  }, []);
+
+  const handlePullEnd = useCallback(async (event: React.TouchEvent<HTMLElement>) => {
+    const startY = pullStartYRef.current;
+    pullStartYRef.current = null;
+    const endY = event.changedTouches[0]?.clientY;
+    if (startY === null || endY === undefined || endY - startY < 72 || pullRefreshing) return;
+    setPullRefreshing(true);
+    try {
+      await Promise.all([loadConversations(), refreshStatuses()]);
+    } catch (refreshError) {
+      setError(refreshError instanceof ApiError ? refreshError.message : "Could not refresh chat.");
+    } finally {
+      setPullRefreshing(false);
+    }
+  }, [loadConversations, pullRefreshing, refreshStatuses]);
 
   const handleOpenStatuses = useCallback(
     async (userId: string, authorName: string, isOwn: boolean) => {
@@ -401,6 +420,20 @@ export default function ChatPage() {
     };
   }, [user]);
 
+  useEffect(() => {
+    let active = true;
+    void apiFetch<{ public_key: string }>("/push/vapid-public-key")
+      .then(({ public_key }) => {
+        if (active) setNotificationsConfigured(Boolean(public_key));
+      })
+      .catch(() => {
+        if (active) setNotificationsConfigured(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   useEffect(
     () => () => {
       for (const timeout of typingTimersRef.current.values())
@@ -420,7 +453,6 @@ export default function ChatPage() {
       activeIdRef.current = conversationId;
       setActiveId(conversationId);
       setReplyTarget(null);
-      setCallHistoryOnly(false);
       setContactShareOpen(false);
       setReactionMenuMessageId(null);
       setMessages([]);
@@ -600,7 +632,7 @@ export default function ChatPage() {
       if (
         forEveryone &&
         !window.confirm(
-          "Delete this message for everyone? You can restore it for 5 minutes.",
+          "Delete this message for everyone in this conversation?",
         )
       )
         return;
@@ -636,25 +668,6 @@ export default function ChatPage() {
       }
     },
     [applyMessageUpdate, loadConversations],
-  );
-
-  const handleRestoreMessage = useCallback(
-    async (messageId: string) => {
-      setMessageActionPending(messageId);
-      try {
-        const restoredMessage = await restoreChatMessage(messageId);
-        applyMessageUpdate(restoredMessage);
-      } catch (err) {
-        setError(
-          err instanceof ApiError
-            ? err.message
-            : "Could not restore this message.",
-        );
-      } finally {
-        setMessageActionPending(null);
-      }
-    },
-    [applyMessageUpdate],
   );
 
   const clearAiTimeout = useCallback((conversationId: string) => {
@@ -1619,15 +1632,11 @@ export default function ChatPage() {
     );
   }
 
-  const visibleMessages = callHistoryOnly
-    ? messages.filter((message) =>
-        ["call", "missed_call", "rejected_call"].includes(message.message_type),
-      )
-    : messages;
-
   return (
-    <div className="mx-auto flex h-[calc(100dvh-4rem)] max-w-7xl flex-col gap-4 overflow-hidden px-4 py-4 sm:px-6 md:flex-row">
+    <div className="chat-root mx-auto flex h-[calc(100dvh-4rem)] w-full min-w-0 max-w-7xl flex-col gap-3 overflow-hidden px-2 py-2 sm:gap-4 sm:px-6 sm:py-4 md:flex-row">
       <aside
+        onTouchStart={handlePullStart}
+        onTouchEnd={(event) => void handlePullEnd(event)}
         className={`min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white md:flex md:w-80 md:flex-none ${
           activeId ? "hidden" : "flex flex-1"
         }`}
@@ -1663,18 +1672,18 @@ export default function ChatPage() {
             <button
               type="button"
               onClick={() => void togglePushNotifications()}
-              disabled={notificationsLoading}
+              disabled={notificationsLoading || (!notificationsEnabled && !notificationsConfigured)}
               aria-label={
-                notificationsEnabled
-                  ? "Disable notifications"
-                  : "Enable notifications"
+                !notificationsEnabled && !notificationsConfigured
+                  ? "Push notifications are not configured on this server"
+                  : notificationsEnabled ? "Disable notifications" : "Enable notifications"
               }
               title={
                 notificationsEnabled
                   ? "Disable notifications"
                   : "Enable notifications"
               }
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200 text-stone-700 hover:bg-stone-50 disabled:opacity-50 transition"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200 text-stone-700 hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-40 transition"
             >
               {notificationsEnabled ? (
                 <BellOff className="h-4 w-4" />
@@ -1721,7 +1730,8 @@ export default function ChatPage() {
             )
           }
         />
-        <div className="min-h-32 flex-1 overflow-y-auto">
+        <div className="conversation-list-scroll scrollbar-hidden min-h-32 flex-1 overflow-y-auto">
+          {pullRefreshing && <p className="px-4 py-2 text-center text-xs font-medium text-stone-500">Refreshing messages…</p>}
           {loadingConversations ? (
             <p className="p-4 text-sm text-stone-500">
               Loading conversations...
@@ -1851,9 +1861,7 @@ export default function ChatPage() {
                         ? `${activeConversation.participants.length} members`
                         : activePeer && onlineUsers.has(activePeer.id)
                           ? "Online"
-                          : activePeer?.last_seen_at
-                            ? `Last seen ${new Date(activePeer.last_seen_at).toLocaleString()}`
-                            : "Offline"}
+                          : "Offline"}
                 </p>
               </div>
               {activeConversation.is_group && (
@@ -1872,22 +1880,6 @@ export default function ChatPage() {
               )}
               {!activeConversation.is_group && !activePeer?.is_ai && (
                 <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setCallHistoryOnly((current) => !current)}
-                    aria-label={
-                      callHistoryOnly
-                        ? "Show all messages"
-                        : "Show call history"
-                    }
-                    aria-pressed={callHistoryOnly}
-                    title={
-                      callHistoryOnly ? "Show all messages" : "Call history"
-                    }
-                    className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border text-stone-700 hover:bg-stone-100 ${callHistoryOnly ? "border-rose-300 bg-rose-50 text-rose-900" : "border-stone-300"}`}
-                  >
-                    <History className="h-4 w-4" />
-                  </button>
                   <button
                     type="button"
                     onClick={() => void startCall("audio")}
@@ -1917,7 +1909,7 @@ export default function ChatPage() {
                 if (event.currentTarget.scrollTop < 40)
                   void loadOlderMessages();
               }}
-              className="flex-1 space-y-3 overflow-y-auto p-4"
+              className="scrollbar-hidden min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3 sm:p-4"
             >
               {loadingOlder && (
                 <p className="text-center text-xs text-stone-400">
@@ -1928,8 +1920,8 @@ export default function ChatPage() {
                 <p className="text-center text-sm text-stone-500">
                   Loading messages...
                 </p>
-              ) : visibleMessages.length ? (
-                visibleMessages.map((message, index) => {
+              ) : messages.length ? (
+                messages.map((message, index) => {
                   const isMine = message.sender_id === user.id;
                   const isAdmin = activeConversation.participants.some(
                     (participant) =>
@@ -2391,20 +2383,6 @@ export default function ChatPage() {
                         )}
                         {isDeleted && (
                           <div className="mt-2 flex justify-end gap-2">
-                            {(isMine || isAdmin) && (
-                              <button
-                                type="button"
-                                disabled={messageActionPending === message.id}
-                                onClick={() =>
-                                  void handleRestoreMessage(message.id)
-                                }
-                                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs hover:bg-white/10 disabled:opacity-50 ${
-                                  isMine ? "text-rose-100" : "text-rose-800"
-                                }`}
-                              >
-                                <RotateCcw className="h-3.5 w-3.5" /> Restore
-                              </button>
-                            )}
                             <button
                               type="button"
                               disabled={messageActionPending === message.id}
@@ -2452,9 +2430,7 @@ export default function ChatPage() {
                 })
               ) : (
                 <p className="pt-8 text-center text-sm text-stone-500">
-                  {callHistoryOnly
-                    ? "No call history in this conversation yet."
-                    : "Send the first message to get started."}
+                  "Send the first message to get started."
                 </p>
               )}
               {activeId && aiStreaming[activeId] !== undefined && (
@@ -2608,11 +2584,10 @@ export default function ChatPage() {
                 {/* THE PILL — input + emoji inside one rounded container */}
                 <div
                   className="
-                          relative flex flex-1 items-end
+                          relative flex min-w-0 flex-1 items-end
                           rounded-3xl border border-stone-200 bg-white
                           shadow-sm
                           transition-all
-                          focus-within:border-rose-300 focus-within:ring-4 focus-within:ring-rose-100
                         "
                 >
                   <textarea
@@ -2641,7 +2616,7 @@ export default function ChatPage() {
                     placeholder={
                       activePeer?.is_ai ? "Ask EverGift Assistant…" : "Message"
                     }
-                    className="flex-1 resize-none bg-transparent
+                    className="min-w-0 flex-1 resize-none bg-transparent
                             min-h-[2.75rem] max-h-40
                             px-4 py-3
                             text-sm text-stone-900 placeholder-stone-400

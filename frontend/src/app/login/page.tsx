@@ -59,6 +59,8 @@ function LoginForm() {
             <input
               type="email"
               required
+              autoComplete="email"
+              placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-stone-900 focus:outline-none"
@@ -71,6 +73,8 @@ function LoginForm() {
               <input
                 type={showPw ? "text" : "password"}
                 required
+                autoComplete="current-password"
+                placeholder="Enter your password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 pr-10 text-sm focus:border-stone-900 focus:outline-none"

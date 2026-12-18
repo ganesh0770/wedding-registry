@@ -11,7 +11,8 @@ import { useAuth } from "@/lib/auth-context";
 import { safeReturnPath } from "@/lib/navigation";
 
 const signupSchema = z.object({
-  full_name: z.string().min(2, "Name must be at least 2 characters"),
+  first_name: z.string().trim().min(1, "Enter your first name"),
+  last_name: z.string().trim().min(1, "Enter your last name"),
   email: z.string().email("Please enter a valid email address"),
   password: z.string().min(8, "Password must be at least 8 characters"),
 });
@@ -20,7 +21,8 @@ function SignupForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { refreshUser } = useAuth();
-  const [fullName, setFullName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
@@ -31,7 +33,7 @@ function SignupForm() {
     e.preventDefault();
     setError(null);
 
-    const parsed = signupSchema.safeParse({ full_name: fullName, email, password });
+    const parsed = signupSchema.safeParse({ first_name: firstName, last_name: lastName, email, password });
     if (!parsed.success) {
       setError(parsed.error.issues[0].message);
       return;
@@ -41,7 +43,11 @@ function SignupForm() {
     try {
       await apiFetch("/auth/signup", {
         method: "POST",
-        body: JSON.stringify(parsed.data),
+        body: JSON.stringify({
+          full_name: `${parsed.data.first_name} ${parsed.data.last_name}`,
+          email: parsed.data.email,
+          password: parsed.data.password,
+        }),
       });
       await refreshUser();
       router.push(safeReturnPath(new URLSearchParams(window.location.search).get("next")));
@@ -67,15 +73,16 @@ function SignupForm() {
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-stone-700">Full Name</label>
-            <input
-              type="text"
-              required
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="Claire & Julian Vance"
-              className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-stone-900 focus:outline-none"
-            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="signup-first-name" className="block text-xs font-semibold uppercase tracking-wider text-stone-700">First name</label>
+                <input id="signup-first-name" type="text" required autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="First name" className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-stone-900 focus:outline-none" />
+              </div>
+              <div>
+                <label htmlFor="signup-last-name" className="block text-xs font-semibold uppercase tracking-wider text-stone-700">Last name</label>
+                <input id="signup-last-name" type="text" required autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Last name" className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-stone-900 focus:outline-none" />
+              </div>
+            </div>
           </div>
 
           <div>
@@ -83,6 +90,8 @@ function SignupForm() {
             <input
               type="email"
               required
+              autoComplete="email"
+              placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-stone-900 focus:outline-none"
@@ -98,6 +107,8 @@ function SignupForm() {
                 type={showPw ? "text" : "password"}
                 required
                 minLength={8}
+                autoComplete="new-password"
+                placeholder="At least 8 characters"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 pr-10 text-sm focus:border-stone-900 focus:outline-none"

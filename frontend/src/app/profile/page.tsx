@@ -2,27 +2,24 @@
 import { ApiError, apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { ProfileActivity } from "@/lib/types";
-import { Gift, Heart, LogOut, Plus, Shield, Trash2, Undo2 } from "lucide-react";
+import { Gift, Heart, Plus, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { uploadProfileAvatar } from "@/lib/upload-public-image";
 
 export default function ProfilePage() {
-  const { user, refreshUser, logout } = useAuth();
-  const router = useRouter();
+  const { user, refreshUser } = useAuth();
 
-  const [fullName, setFullName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
+  const [phoneVerifyMsg, setPhoneVerifyMsg] = useState<string | null>(null);
   const [avatarUploading, setAvatarUploading] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const [bio, setBio] = useState("");
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
-
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [pwMsg, setPwMsg] = useState<string | null>(null);
 
   const [activity, setActivity] = useState<ProfileActivity | null>(null);
   const [activeTab, setActiveTab] = useState<"weddings" | "claims">("weddings");
@@ -34,7 +31,9 @@ export default function ProfilePage() {
 
   useEffect(() => {
     if (user) {
-      setFullName(user.full_name);
+      const nameParts = user.full_name.trim().split(/\s+/);
+      setFirstName(nameParts.shift() || "");
+      setLastName(nameParts.join(" "));
       setAvatarUrl(user.avatar_url || "");
       setPhoneNumber(user.phone_number || "");
       setBio(user.bio || "");
@@ -48,7 +47,7 @@ export default function ProfilePage() {
     await apiFetch("/profile", {
       method: "PATCH",
       body: JSON.stringify({
-        full_name: fullName,
+        full_name: `${firstName.trim()} ${lastName.trim()}`.trim(),
         phone_number: phoneNumber || null,
         avatar_url: avatarUrl || null,
         bio: bio || null,
@@ -78,28 +77,6 @@ export default function ProfilePage() {
     } finally {
       setAvatarUploading(false);
     }
-  };
-
-  const handleChangePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPwMsg(null);
-    try {
-      await apiFetch("/profile/change-password", {
-        method: "POST",
-        body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
-      });
-      setCurrentPassword("");
-      setNewPassword("");
-      setPwMsg("Password updated and other sessions signed out.");
-    } catch (err) {
-      setPwMsg(err instanceof ApiError ? err.message : "Failed to change password.");
-    }
-  };
-
-  const handleLogoutAll = async () => {
-    await apiFetch("/auth/logout-all", { method: "POST" });
-    await logout();
-    router.push("/login");
   };
 
   const handleUnclaim = async (giftId: string) => {
@@ -177,13 +154,6 @@ export default function ProfilePage() {
     };
   }, [mobileOpen]);
 
-  const handleLogout = async () => {
-    setMobileOpen(false);
-    await logout();
-    router.push("/");
-    router.refresh();
-  };
-
   const isActive = (href: string) =>
     pathname === href || pathname?.startsWith(`${href}/`);
 
@@ -214,7 +184,7 @@ export default function ProfilePage() {
                 <img src={avatarUrl} alt="" className="h-full w-full rounded-full object-cover" />
               ) : (
                 <span className="grid h-full w-full place-items-center rounded-full bg-rose-100 text-xl font-semibold text-rose-900">
-                  {fullName.slice(0, 1).toUpperCase() || "U"}
+                  {`${firstName.slice(0, 1)}${lastName.slice(0, 1)}`.toUpperCase() || "U"}
                 </span>
               )}
               <span className="absolute bottom-0 right-0 grid h-6 w-6 place-items-center rounded-full border-2 border-white bg-stone-900 text-white shadow-sm">
@@ -225,19 +195,31 @@ export default function ProfilePage() {
           </div>
           {profileMsg && <p className="text-sm text-emerald-700">{profileMsg}</p>}
           <div>
-            <label className="block text-xs font-semibold uppercase text-stone-700">Display Name</label>
-            <input
-              type="text"
-              required
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm"
-            />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="profile-first-name" className="block text-xs font-semibold uppercase text-stone-700">First name</label>
+                <input id="profile-first-name" type="text" required autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm" />
+              </div>
+              <div>
+                <label htmlFor="profile-last-name" className="block text-xs font-semibold uppercase text-stone-700">Last name</label>
+                <input id="profile-last-name" type="text" required autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm" />
+              </div>
+            </div>
           </div>
           <div>
             <label className="block text-xs font-semibold uppercase text-stone-700">Mobile Number</label>
             <input type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="+919876543210" autoComplete="tel" className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm" />
-            <p className="mt-1 text-xs text-stone-500">Include your country code. Phone verification is not enabled yet.</p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPhoneVerifyMsg(phoneNumber.trim() ? "Phone verification is not available yet because SMS delivery is not configured." : "Enter a mobile number with its country code first.")}
+                className="rounded-lg bg-stone-100 px-3 py-2 text-xs font-semibold text-stone-700 transition hover:bg-stone-200"
+              >
+                Verify mobile number
+              </button>
+              <p className="text-xs text-stone-500">Include your country code.</p>
+            </div>
+            {phoneVerifyMsg && <p role="status" className="mt-2 text-xs text-stone-600">{phoneVerifyMsg}</p>}
           </div>
           <div>
             <label className="block text-xs font-semibold uppercase text-stone-700">Default Blessing Signature</label>
@@ -253,54 +235,6 @@ export default function ProfilePage() {
           </button>
         </form>
 
-        <div id="security" className="scroll-mt-24 space-y-6 rounded-2xl border border-stone-200 bg-white p-4 sm:p-6">
-          <div className="flex items-center gap-2">
-            <Shield className="h-5 w-5 text-rose-800" />
-            <h2 className="font-serif text-2xl text-stone-900">Security</h2>
-          </div>
-
-          <form onSubmit={handleChangePassword} className="space-y-3">
-            {pwMsg && <p className="text-sm text-rose-800">{pwMsg}</p>}
-            <input
-              type="password"
-              required
-              placeholder="Current password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              className="w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm"
-            />
-            <input
-              type="password"
-              required
-              minLength={8}
-              placeholder="New password (min 8 chars)"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm"
-            />
-            <button type="submit" className="rounded-xl border border-stone-900 px-4 py-2 text-sm font-medium">
-              Update Password
-            </button>
-          </form>
-          <div className="border-t border-stone-200 pt-4 flex flex-col gap-4">
-            <button
-              onClick={handleLogoutAll}
-              className="self-start text-sm font-medium text-rose-700 hover:underline px-3.5 py-1.5  "
-            >
-              Sign out of all devices
-            </button>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="inline-flex w-28 sm:w-32 lg:w-36 items-center justify-center gap-1.5 rounded-full border border-stone-300 px-3 py-1.5 text-xs lg:text-sm font-medium text-stone-700 hover:border-stone-400 hover:bg-stone-100 hover:text-stone-950 transition cursor-pointer"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span>Sign out</span>
-            </button>
-
-
-          </div>
-        </div>
       </div>
 
       <div className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-6">
