@@ -11,7 +11,6 @@ import React, {
 } from "react";
 
 import { apiFetch, logoutRequest } from "./api";
-import { User } from "./types";
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
@@ -35,67 +34,81 @@ const AuthContext = createContext<AuthContextValue>({
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [consentRequests, setConsentRequests] = useState<ImpersonationConsentRequest[]>([]);
+  const [consentRequests, setConsentRequests] = useState<
+    ImpersonationConsentRequest[]
+  >([]);
   const [supportError, setSupportError] = useState<string | null>(null);
   const authRequestVersion = useRef(0);
   const refreshUser = useCallback(async () => {
-  const requestVersion = ++authRequestVersion.current;
+    const requestVersion = ++authRequestVersion.current;
 
-  try {
-    const me = await apiFetch<User>("/auth/me");
+    try {
+      const me = await apiFetch<User>("/auth/me");
 
-    if (requestVersion !== authRequestVersion.current) return;
+      if (requestVersion !== authRequestVersion.current) return;
 
-    setUser(me);
+      setUser(me);
 
-    if (!me.is_impersonating && !me.is_workspace_guest) {
-      try {
-        const requests = await apiFetch<ImpersonationConsentRequest[]>(
-          "/impersonation/requests"
-        );
+      if (!me.is_impersonating && !me.is_workspace_guest) {
+        try {
+          const requests = await apiFetch<ImpersonationConsentRequest[]>(
+            "/impersonation/requests",
+          );
 
-        if (requestVersion !== authRequestVersion.current) return;
+          if (requestVersion !== authRequestVersion.current) return;
 
-        setConsentRequests(requests);
-        setSupportError(null);
-      } catch (error) {
-        if (requestVersion !== authRequestVersion.current) return;
+          setConsentRequests(requests);
+          setSupportError(null);
+        } catch (error) {
+          if (requestVersion !== authRequestVersion.current) return;
 
+          setConsentRequests([]);
+
+          setSupportError(
+            error instanceof Error
+              ? error.message
+              : "Could not load support consent requests.",
+          );
+        }
+      } else {
         setConsentRequests([]);
-
-        setSupportError(
-          error instanceof Error
-            ? error.message
-            : "Could not load support consent requests."
-        );
+        setSupportError(null);
       }
-    } else {
+    } catch {
+      if (requestVersion !== authRequestVersion.current) return;
+
+      setUser(null);
       setConsentRequests([]);
       setSupportError(null);
+    } finally {
+      if (requestVersion === authRequestVersion.current) {
+        setLoading(false);
+      }
     }
-  } catch {
-    if (requestVersion !== authRequestVersion.current) return;
+  }, []);
 
-    setUser(null);
-    setConsentRequests([]);
-    setSupportError(null);
-  } finally {
-    if (requestVersion === authRequestVersion.current) {
-      setLoading(false);
-    }
-  }
-}, []);
-
-  const respondToSupportRequest = async (id: string, decision: "consented" | "declined") => {
+  const respondToSupportRequest = async (
+    id: string,
+    decision: "consented" | "declined",
+  ) => {
     setSupportError(null);
     try {
-      await apiFetch(`/impersonation/requests/${encodeURIComponent(id)}/consent`, {
-        method: "POST",
-        body: JSON.stringify({ decision }),
-      });
-      setConsentRequests((previous) => previous.filter((item) => item.id !== id));
+      await apiFetch(
+        `/impersonation/requests/${encodeURIComponent(id)}/consent`,
+        {
+          method: "POST",
+          body: JSON.stringify({ decision }),
+        },
+      );
+      setConsentRequests((previous) =>
+        previous.filter((item) => item.id !== id),
+      );
     } catch (error) {
-      setSupportError(error instanceof Error ? error.message : "Could not respond to the support request.");
+      setSupportError(
+        error instanceof Error
+          ? error.message
+          : "Could not respond to the support request.",
+      );
     }
   };
 
@@ -105,7 +118,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await apiFetch("/auth/impersonation/end", { method: "POST" });
       await refreshUser();
     } catch (error) {
-      setSupportError(error instanceof Error ? error.message : "Could not end the support session.");
+      setSupportError(
+        error instanceof Error
+          ? error.message
+          : "Could not end the support session.",
+      );
     }
   };
 
@@ -130,23 +147,60 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return (
     <AuthContext.Provider value={{ user, loading, refreshUser, logout }}>
       {user?.is_impersonating && (
-        <div role="status" className="flex items-center justify-between gap-3 bg-amber-100 px-4 py-2 text-sm text-amber-950">
-          <span>Support session: viewing as {user.full_name}. Authorized by {user.impersonated_by_name || "an administrator"}.</span>
-          <button type="button" onClick={() => void endImpersonation()} className="shrink-0 rounded-lg bg-amber-900 px-3 py-1 font-semibold text-white">
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 bg-amber-100 px-4 py-2 text-sm text-amber-950"
+        >
+          <span>
+            Support session: viewing as {user.full_name}. Authorized by{" "}
+            {user.impersonated_by_name || "an administrator"}.
+          </span>
+          <button
+            type="button"
+            onClick={() => void endImpersonation()}
+            className="shrink-0 rounded-lg bg-amber-900 px-3 py-1 font-semibold text-white"
+          >
             End session
           </button>
         </div>
       )}
       {consentRequests.map((request) => (
-        <div key={request.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-200 bg-sky-50 px-4 py-2 text-sm text-sky-950">
-          <span>{request.admin_name} requests temporary support access to your account. Expires {new Date(request.expires_at).toLocaleTimeString()}.</span>
+        <div
+          key={request.id}
+          className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-200 bg-sky-50 px-4 py-2 text-sm text-sky-950"
+        >
+          <span>
+            {request.admin_name} requests temporary support access to your
+            account. Expires {new Date(request.expires_at).toLocaleTimeString()}
+            .
+          </span>
           <span className="flex gap-2">
-            <button type="button" onClick={() => void respondToSupportRequest(request.id, "declined")} className="rounded-lg border border-sky-800 px-3 py-1 font-semibold">Decline</button>
-            <button type="button" onClick={() => void respondToSupportRequest(request.id, "consented")} className="rounded-lg bg-sky-900 px-3 py-1 font-semibold text-white">Allow 15 minutes</button>
+            <button
+              type="button"
+              onClick={() =>
+                void respondToSupportRequest(request.id, "declined")
+              }
+              className="rounded-lg border border-sky-800 px-3 py-1 font-semibold"
+            >
+              Decline
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                void respondToSupportRequest(request.id, "consented")
+              }
+              className="rounded-lg bg-sky-900 px-3 py-1 font-semibold text-white"
+            >
+              Allow 15 minutes
+            </button>
           </span>
         </div>
       ))}
-      {supportError && <p role="alert" className="bg-rose-50 px-4 py-2 text-sm text-rose-800">{supportError}</p>}
+      {supportError && (
+        <p role="alert" className="bg-rose-50 px-4 py-2 text-sm text-rose-800">
+          {supportError}
+        </p>
+      )}
       {children}
     </AuthContext.Provider>
   );
