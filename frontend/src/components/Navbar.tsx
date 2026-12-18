@@ -200,7 +200,7 @@ md:hidden"
 
           <Link
 
-            href="/dashboard"
+            href="/login"
             className="hidden shrink-0 items-center gap-2.5 text-stone-900 md:flex"
           >
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-rose-900 text-white">
