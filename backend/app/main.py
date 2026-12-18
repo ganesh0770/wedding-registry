@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from slowapi.middleware import SlowAPIMiddleware
 from sqlalchemy import delete
 
@@ -28,6 +29,7 @@ from app.routers import (
     weddings,
     workspace,
 )
+from app.storage import LOCAL_MEDIA_DIR
 
 
 @asynccontextmanager
@@ -66,6 +68,9 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
     lifespan=lifespan,
 )
+
+LOCAL_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/media", StaticFiles(directory=LOCAL_MEDIA_DIR), name="media")
 
 
 @app.get("/health")

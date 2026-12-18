@@ -1,9 +1,21 @@
+from pathlib import Path
 from urllib.parse import quote
 
 import boto3
 from botocore.config import Config
 
 from app.config import settings
+
+LOCAL_MEDIA_DIR = Path(__file__).resolve().parent.parent / "uploads"
+
+
+def r2_storage_configured() -> bool:
+    values = (settings.R2_ACCESS_KEY_ID, settings.R2_SECRET_ACCESS_KEY, settings.R2_BUCKET_NAME, settings.R2_PUBLIC_URL)
+    return all(value and not value.startswith("your-") for value in values)
+
+
+def uses_local_media() -> bool:
+    return settings.ENVIRONMENT.lower() in {"development", "local"} and not r2_storage_configured()
 
 
 def get_s3_client():
@@ -29,6 +41,13 @@ def generate_presigned_upload(key: str, content_type: str, expires_in: int = 600
 
 def upload_public_object(key: str, content_type: str, body: bytes) -> None:
     """Upload a public image from the API server, avoiding browser bucket CORS."""
+    if uses_local_media():
+        local_path = LOCAL_MEDIA_DIR / key
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        local_path.write_bytes(body)
+        return
+    if not r2_storage_configured():
+        raise RuntimeError("R2 storage credentials and bucket settings are required outside development.")
     get_s3_client().put_object(
         Bucket=settings.R2_BUCKET_NAME,
         Key=key,
@@ -49,6 +68,10 @@ def generate_presigned_download(key: str, expires_in: int = 3600) -> str:
 
 def public_media_url(key: str) -> str:
     """Build a stable URL for an object in a publicly readable media bucket."""
+    if uses_local_media():
+        return f"{settings.LOCAL_MEDIA_BASE_URL.rstrip('/')}/{quote(key, safe='/')}"
+    if not r2_storage_configured():
+        raise RuntimeError("R2 public media settings are required outside development.")
     if not settings.R2_PUBLIC_URL or not settings.R2_BUCKET_NAME:
         raise RuntimeError("Public media URL is not configured.")
     base_url = settings.R2_PUBLIC_URL.rstrip("/")

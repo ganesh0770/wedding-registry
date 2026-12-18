@@ -13,7 +13,7 @@ cp -n backend/.env.example backend/.env
 docker compose up --build
 ```
 
-Add your R2 credentials and public bucket URL to `backend/.env` to enable profile and gift photo uploads. The first start builds both apps, waits for PostgreSQL, applies database migrations, seeds demo data, and starts the API and frontend in development mode. Source changes are mounted into the containers for hot reload.
+In development, profile and gift photos are stored under the ignored `backend/uploads/` folder when R2 credentials are absent. Add valid R2 credentials and a public bucket URL to `backend/.env` to use cloud storage instead. Production requires R2. The first start builds both apps, waits for PostgreSQL, applies database migrations, seeds demo data, and starts the API and frontend in development mode. Source changes are mounted into the containers for hot reload.
 
 - Web app: http://localhost:3001
 - API docs: http://localhost:8000/docs

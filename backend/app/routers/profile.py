@@ -8,7 +8,6 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.exceptions import AppError
@@ -23,7 +22,7 @@ from app.schemas import (
     WeddingSummaryDTO,
 )
 from app.security import hash_password, verify_password
-from app.storage import generate_presigned_upload, public_media_url, upload_public_object
+from app.storage import generate_presigned_upload, public_media_url, r2_storage_configured, upload_public_object, uses_local_media
 
 router = APIRouter(prefix="/profile", tags=["profile"])
 PUBLIC_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"}
@@ -39,7 +38,7 @@ async def presign_profile_avatar(
 ):
     if content_type not in {"image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"}:
         raise AppError(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_IMAGE", "Please upload a JPEG, PNG, WebP, GIF, or AVIF profile image.")
-    if not all((settings.R2_ACCESS_KEY_ID, settings.R2_SECRET_ACCESS_KEY, settings.R2_BUCKET_NAME, settings.R2_PUBLIC_URL)):
+    if not r2_storage_configured():
         raise AppError(status.HTTP_503_SERVICE_UNAVAILABLE, "STORAGE_NOT_CONFIGURED", "Public profile image storage is not configured.")
     safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", filename.replace("\\", "/").rsplit("/", 1)[-1])[:100] or "avatar"
     key = f"user-avatars/{user.id}/{uuid.uuid4()}_{safe_name}"
@@ -64,7 +63,7 @@ async def upload_profile_avatar(
         raise AppError(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "IMAGE_TOO_LARGE", "Profile photos must be 8 MB or smaller.")
     if not body:
         raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "EMPTY_IMAGE", "Choose a profile photo to upload.")
-    if not all((settings.R2_ACCESS_KEY_ID, settings.R2_SECRET_ACCESS_KEY, settings.R2_BUCKET_NAME, settings.R2_PUBLIC_URL)):
+    if not r2_storage_configured() and not uses_local_media():
         raise AppError(status.HTTP_503_SERVICE_UNAVAILABLE, "STORAGE_NOT_CONFIGURED", "Public profile image storage is not configured.")
 
     safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", (file.filename or "avatar").replace("\\", "/").rsplit("/", 1)[-1])[:100] or "avatar"
@@ -73,7 +72,11 @@ async def upload_profile_avatar(
         await asyncio.to_thread(upload_public_object, key, content_type, body)
         image_url = public_media_url(key)
     except Exception as error:
-        raise AppError(status.HTTP_503_SERVICE_UNAVAILABLE, "STORAGE_UNAVAILABLE", "Could not upload the profile photo. Check the storage credentials and try again.") from error
+        raise AppError(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "STORAGE_UNAVAILABLE",
+            "Could not upload the profile photo. Check the storage credentials and try again.",
+        ) from error
     return {"public_url": image_url}
 
 
