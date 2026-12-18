@@ -3,7 +3,15 @@
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Crown, MessageSquareReply, Send, Shield, Trash2, Users } from "lucide-react";
+import {
+  ArrowLeft,
+  Crown,
+  MessageSquareReply,
+  Send,
+  Shield,
+  Trash2,
+  Users,
+} from "lucide-react";
 import ChannelNavigation from "@/components/ChannelNavigation";
 import { ApiError } from "@/lib/api";
 import {
@@ -29,7 +37,9 @@ import { useChatSocket } from "@/lib/use-chat-socket";
 function mergePosts(current: ChannelPost[], incoming: ChannelPost[]) {
   const posts = new Map(current.map((post) => [post.id, post]));
   for (const post of incoming) posts.set(post.id, post);
-  return [...posts.values()].sort((a, b) => a.created_at.localeCompare(b.created_at));
+  return [...posts.values()].sort((a, b) =>
+    a.created_at.localeCompare(b.created_at),
+  );
 }
 
 export default function ChannelPage() {
@@ -55,7 +65,10 @@ export default function ChannelPage() {
   }, [posts]);
 
   useEffect(() => {
-    if (!loading && !user) router.replace(`/login?next=${encodeURIComponent(`/channels/${channelId}`)}`);
+    if (!loading && !user)
+      router.replace(
+        `/login?next=${encodeURIComponent(`/channels/${channelId}`)}`,
+      );
   }, [channelId, loading, router, user]);
 
   const loadChannel = useCallback(async () => {
@@ -70,7 +83,9 @@ export default function ChannelPage() {
     const [feed, adminMembers, targetPost] = await Promise.all([
       listChannelPosts(channelId),
       info.is_admin ? listChannelMembers(channelId) : Promise.resolve([]),
-      targetPostId ? getChannelPost(channelId, targetPostId) : Promise.resolve(null),
+      targetPostId
+        ? getChannelPost(channelId, targetPostId)
+        : Promise.resolve(null),
     ]);
     setPosts(targetPost ? mergePosts(feed, [targetPost]) : feed);
     setHasMore(feed.length === 50);
@@ -80,7 +95,11 @@ export default function ChannelPage() {
 
   useEffect(() => {
     if (!user) return;
-    void loadChannel().catch((err) => setError(err instanceof ApiError ? err.message : "Could not load this channel."));
+    void loadChannel().catch((err) =>
+      setError(
+        err instanceof ApiError ? err.message : "Could not load this channel.",
+      ),
+    );
   }, [loadChannel, user]);
 
   const handleSocketEvent = useCallback(
@@ -90,13 +109,27 @@ export default function ChannelPage() {
         const post = event.post as ChannelPost;
         setPosts((current) => mergePosts(current, [post]));
         void markChannelRead(channelId).catch((err) =>
-          setError(err instanceof ApiError ? err.message : "Could not update the read cursor.")
+          setError(
+            err instanceof ApiError
+              ? err.message
+              : "Could not update the read cursor.",
+          ),
         );
-        setChannel((current) => (current ? { ...current, unread_count: 0 } : current));
+        setChannel((current) =>
+          current ? { ...current, unread_count: 0 } : current,
+        );
       } else if (event.type === "channel_post_deleted" && event.post_id) {
-        setPosts((current) => current.filter((post) => post.id !== event.post_id));
-      } else if (event.type === "channel_update" && event.action === "member_removed" && event.user_id === user?.id) {
-        setChannel((current) => (current ? { ...current, is_member: false, is_admin: false } : current));
+        setPosts((current) =>
+          current.filter((post) => post.id !== event.post_id),
+        );
+      } else if (
+        event.type === "channel_update" &&
+        event.action === "member_removed" &&
+        event.user_id === user?.id
+      ) {
+        setChannel((current) =>
+          current ? { ...current, is_member: false, is_admin: false } : current,
+        );
         setPosts([]);
       }
     },
@@ -106,9 +139,13 @@ export default function ChannelPage() {
   useChatSocket(Boolean(user), handleSocketEvent);
 
   useEffect(() => {
-    if (!targetPostId || !posts.some((post) => post.id === targetPostId)) return;
+    if (!targetPostId || !posts.some((post) => post.id === targetPostId))
+      return;
     const timer = window.setTimeout(
-      () => document.getElementById(`post-${targetPostId}`)?.scrollIntoView({ behavior: "smooth", block: "center" }),
+      () =>
+        document
+          .getElementById(`post-${targetPostId}`)
+          ?.scrollIntoView({ behavior: "smooth", block: "center" }),
       80,
     );
     return () => window.clearTimeout(timer);
@@ -121,7 +158,11 @@ export default function ChannelPage() {
       await subscribeToChannel(channelId);
       await loadChannel();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not subscribe to this channel.");
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Could not subscribe to this channel.",
+      );
     } finally {
       setBusy(false);
     }
@@ -132,10 +173,16 @@ export default function ChannelPage() {
     setError(null);
     try {
       await unsubscribeFromChannel(channelId);
-      setChannel((current) => (current ? { ...current, is_member: false, is_admin: false } : current));
+      setChannel((current) =>
+        current ? { ...current, is_member: false, is_admin: false } : current,
+      );
       setPosts([]);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not unsubscribe from this channel.");
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Could not unsubscribe from this channel.",
+      );
     } finally {
       setBusy(false);
     }
@@ -154,9 +201,13 @@ export default function ChannelPage() {
       setPosts((current) => mergePosts(current, [post]));
       setDraft("");
       setReplyTo(null);
-      setChannel((current) => (current ? { ...current, last_post_at: post.created_at } : current));
+      setChannel((current) =>
+        current ? { ...current, last_post_at: post.created_at } : current,
+      );
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not publish this post.");
+      setError(
+        err instanceof ApiError ? err.message : "Could not publish this post.",
+      );
     } finally {
       setBusy(false);
     }
@@ -171,7 +222,9 @@ export default function ChannelPage() {
       setPosts((current) => mergePosts(current, older));
       setHasMore(older.length === 50);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not load older posts.");
+      setError(
+        err instanceof ApiError ? err.message : "Could not load older posts.",
+      );
     } finally {
       setLoadingOlder(false);
     }
@@ -182,7 +235,9 @@ export default function ChannelPage() {
       await deleteChannelPost(channelId, postId);
       setPosts((current) => current.filter((post) => post.id !== postId));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not delete this post.");
+      setError(
+        err instanceof ApiError ? err.message : "Could not delete this post.",
+      );
     }
   };
 
@@ -191,11 +246,17 @@ export default function ChannelPage() {
       await removeChannelMember(channelId, member.user_id, ban);
       setMembers((current) =>
         ban
-          ? current.map((item) => (item.user_id === member.user_id ? { ...item, is_banned: true } : item))
+          ? current.map((item) =>
+              item.user_id === member.user_id
+                ? { ...item, is_banned: true }
+                : item,
+            )
           : current.filter((item) => item.user_id !== member.user_id),
       );
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not update this member.");
+      setError(
+        err instanceof ApiError ? err.message : "Could not update this member.",
+      );
     }
   };
 
@@ -203,22 +264,33 @@ export default function ChannelPage() {
     try {
       await grantChannelAdmin(channelId, member.user_id);
       setMembers((current) =>
-        current.map((item) => (item.user_id === member.user_id ? { ...item, role: "admin" } : item)),
+        current.map((item) =>
+          item.user_id === member.user_id ? { ...item, role: "admin" } : item,
+        ),
       );
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not grant admin access.");
+      setError(
+        err instanceof ApiError ? err.message : "Could not grant admin access.",
+      );
     }
   };
 
   if (loading || !user || !channel) {
-    return <div className="p-12 text-center text-sm text-stone-500">{error || "Loading channel..."}</div>;
+    return (
+      <div className="p-12 text-center text-sm text-stone-500">
+        {error || "Loading channel..."}
+      </div>
+    );
   }
 
   return (
     <div className="mx-auto grid max-w-7xl gap-5 px-4 py-6 sm:px-6 md:grid-cols-[260px_minmax(0,1fr)]">
       <ChannelNavigation />
       <main className="min-w-0">
-        <Link href="/channels" className="inline-flex items-center gap-1 text-sm text-stone-600 hover:text-stone-900">
+        <Link
+          href="/channels"
+          className="inline-flex items-center gap-1 text-sm text-stone-600 hover:text-stone-900"
+        >
           <ArrowLeft className="h-4 w-4" /> All channels
         </Link>
         <header className="mt-4 rounded-2xl border border-stone-200 bg-white p-5 sm:p-6">
@@ -228,12 +300,25 @@ export default function ChannelPage() {
                 {channel.is_public ? "Public channel" : "Private channel"}
               </p>
               <div className="mt-1 flex items-center gap-3">
-                {channel.icon_url && <img src={channel.icon_url} alt="" className="h-11 w-11 rounded-full object-cover" />}
-                <h1 className="break-words font-serif text-3xl text-stone-900">{channel.name}</h1>
+                {channel.icon_url && (
+                  <img
+                    src={channel.icon_url}
+                    alt=""
+                    className="h-11 w-11 rounded-full object-cover"
+                  />
+                )}
+                <h1 className="break-words font-serif text-3xl text-stone-900">
+                  {channel.name}
+                </h1>
               </div>
-              {channel.description && <p className="mt-2 max-w-2xl text-sm text-stone-600">{channel.description}</p>}
+              {channel.description && (
+                <p className="mt-2 max-w-2xl text-sm text-stone-600">
+                  {channel.description}
+                </p>
+              )}
               <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-stone-500">
-                <Users className="h-3.5 w-3.5" /> {channel.subscriber_count} subscribers
+                <Users className="h-3.5 w-3.5" /> {channel.subscriber_count}{" "}
+                subscribers
               </p>
             </div>
             {channel.is_member ? (
@@ -258,7 +343,14 @@ export default function ChannelPage() {
           </div>
         </header>
 
-        {error && <p role="alert" className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+        {error && (
+          <p
+            role="alert"
+            className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-800"
+          >
+            {error}
+          </p>
+        )}
 
         {!channel.is_member ? (
           <p className="mt-5 rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-600">
@@ -267,14 +359,25 @@ export default function ChannelPage() {
         ) : (
           <>
             {channel.is_admin && (
-              <form onSubmit={handlePost} className="mt-5 rounded-2xl border border-stone-200 bg-white p-4">
+              <form
+                onSubmit={handlePost}
+                className="mt-5 rounded-2xl border border-stone-200 bg-white p-4"
+              >
                 {replyTo && (
                   <div className="mb-3 flex items-center justify-between rounded-lg bg-stone-50 px-3 py-2 text-xs text-stone-600">
                     <span>Replying to {replyTo.sender_name}</span>
-                    <button type="button" onClick={() => setReplyTo(null)} className="font-semibold underline">Cancel</button>
+                    <button
+                      type="button"
+                      onClick={() => setReplyTo(null)}
+                      className="font-semibold underline"
+                    >
+                      Cancel
+                    </button>
                   </div>
                 )}
-                <label htmlFor="channel-post" className="sr-only">Write a channel post</label>
+                <label htmlFor="channel-post" className="sr-only">
+                  Write a channel post
+                </label>
                 <textarea
                   id="channel-post"
                   value={draft}
@@ -290,7 +393,8 @@ export default function ChannelPage() {
                     disabled={!draft.trim() || busy}
                     className="inline-flex items-center gap-2 rounded-xl bg-stone-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
                   >
-                    <Send className="h-4 w-4" /> {busy ? "Publishing..." : "Publish"}
+                    <Send className="h-4 w-4" />{" "}
+                    {busy ? "Publishing..." : "Publish"}
                   </button>
                 </div>
               </form>
@@ -299,25 +403,46 @@ export default function ChannelPage() {
             {channel.is_admin && (
               <details className="mt-4 rounded-2xl border border-stone-200 bg-white p-4">
                 <summary className="cursor-pointer font-medium text-stone-800">
-                  <span className="inline-flex items-center gap-2"><Shield className="h-4 w-4" /> Manage members ({members.length})</span>
+                  <span className="inline-flex items-center gap-2">
+                    <Shield className="h-4 w-4" /> Manage members (
+                    {members.length})
+                  </span>
                 </summary>
                 <div className="mt-3 space-y-2">
                   {members.map((member) => (
-                    <div key={member.user_id} className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-2 text-sm">
+                    <div
+                      key={member.user_id}
+                      className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-2 text-sm"
+                    >
                       <span className="flex items-center gap-2 text-stone-700">
-                        {member.role === "owner" ? <Crown className="h-4 w-4 text-amber-700" /> : <span className="w-4" />}
-                        {member.full_name} <span className="text-xs text-stone-400">{member.is_banned ? "banned" : member.role}</span>
+                        {member.role === "owner" ? (
+                          <Crown className="h-4 w-4 text-amber-700" />
+                        ) : (
+                          <span className="w-4" />
+                        )}
+                        {member.full_name}{" "}
+                        <span className="text-xs text-stone-400">
+                          {member.is_banned ? "banned" : member.role}
+                        </span>
                       </span>
                       {member.role !== "owner" && (
                         <div className="flex gap-2">
-                          {channel.owner_id === user.id && member.role !== "admin" && !member.is_banned && (
-                            <button type="button" onClick={() => void handleGrantAdmin(member)} className="text-xs font-medium text-rose-800 hover:underline">
-                              Make admin
-                            </button>
-                          )}
+                          {channel.owner_id === user.id &&
+                            member.role !== "admin" &&
+                            !member.is_banned && (
+                              <button
+                                type="button"
+                                onClick={() => void handleGrantAdmin(member)}
+                                className="text-xs font-medium text-rose-800 hover:underline"
+                              >
+                                Make admin
+                              </button>
+                            )}
                           <button
                             type="button"
-                            onClick={() => void handleMemberAction(member, !member.is_banned)}
+                            onClick={() =>
+                              void handleMemberAction(member, !member.is_banned)
+                            }
                             className="text-xs font-medium text-rose-800 hover:underline"
                           >
                             {member.is_banned ? "Remove ban" : "Remove / ban"}
@@ -342,19 +467,28 @@ export default function ChannelPage() {
                 </button>
               )}
               {posts.map((post) => {
-                const parent = posts.find((item) => item.id === post.parent_post_id);
+                const parent = posts.find(
+                  (item) => item.id === post.parent_post_id,
+                );
                 return (
                   <article
                     id={`post-${post.id}`}
                     key={post.id}
                     className={`rounded-2xl border border-stone-200 bg-white p-4 transition-shadow sm:p-5 ${
-                      targetPostId === post.id ? "ring-2 ring-rose-400 ring-offset-2" : ""
+                      targetPostId === post.id
+                        ? "ring-2 ring-rose-400 ring-offset-2"
+                        : ""
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <p className="font-medium text-stone-900">{post.sender_name}</p>
-                        <time dateTime={post.created_at} className="text-xs text-stone-500">
+                        <p className="font-medium text-stone-900">
+                          {post.sender_name}
+                        </p>
+                        <time
+                          dateTime={post.created_at}
+                          className="text-xs text-stone-500"
+                        >
                           {new Date(post.created_at).toLocaleString()}
                         </time>
                       </div>
@@ -383,14 +517,21 @@ export default function ChannelPage() {
                     </div>
                     {parent && (
                       <p className="mt-3 rounded-lg border-l-2 border-rose-400 bg-stone-50 px-3 py-2 text-xs text-stone-500">
-                        Replying to {parent.sender_name}: {parent.content.slice(0, 120)}
+                        Replying to {parent.sender_name}:{" "}
+                        {parent.content.slice(0, 120)}
                       </p>
                     )}
-                    <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-stone-800">{post.content}</p>
+                    <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-stone-800">
+                      {post.content}
+                    </p>
                   </article>
                 );
               })}
-              {!posts.length && <p className="rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500">No posts yet.</p>}
+              {!posts.length && (
+                <p className="rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500">
+                  No posts yet.
+                </p>
+              )}
             </section>
           </>
         )}
