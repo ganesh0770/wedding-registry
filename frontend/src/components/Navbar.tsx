@@ -87,6 +87,11 @@ export function Navbar() {
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(`${href}/`);
 
+  const authHref = (href: "/login" | "/signup") => {
+    const invitePath = pathname?.startsWith("/w/") ? pathname : null;
+    return invitePath ? `${href}?next=${encodeURIComponent(invitePath)}` : href;
+  };
+
   const linkClass = (href: string) =>
     `inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors hover:underline hover:decoration-red-600 hover:underline-offset-4 ${
       isActive(href)
@@ -245,12 +250,12 @@ md:hidden"
                   </button>
                 ) : (
                   <>
-                    <Link href="/login" className={linkClass("/login")}>
+                    <Link href={authHref("/login")} className={linkClass("/login")}>
                       Log in
                     </Link>
 
                     <Link
-                      href="/signup"
+                      href={authHref("/signup")}
                       className="rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-medium text-white hover:underline hover:decoration-red-500 hover:underline-offset-4"
                     >
                       Sign up
@@ -265,7 +270,7 @@ md:hidden"
 
           {!loading && !user && (
             <Link
-              href="/login"
+              href={authHref("/login")}
               className="ml-auto rounded-full border border-stone-300 bg-white px-3.5 py-1.5 text-xs font-medium text-stone-800 md:hidden"
             >
               Log in
@@ -294,7 +299,7 @@ md:hidden"
         aria-modal={mobileOpen ? "true" : undefined}
         aria-label="Mobile navigation"
         aria-hidden={!mobileOpen}
-        className={`fixed inset-y-3 left-3 z-[60] flex w-[min(85vw,230px)] flex-col overflow-hidden rounded-3xl border border-stone-200 bg-[#FAF8F5]/95 shadow-2xl backdrop-blur-2xl transition-transform duration-300 ease-in-out motion-reduce:transition-none md:hidden ${
+        className={`fixed inset-y-[max(0.75rem,env(safe-area-inset-top))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 z-[60] flex w-[min(88vw,320px)] flex-col overflow-hidden rounded-3xl border border-stone-200 bg-[#FAF8F5]/95 shadow-2xl backdrop-blur-2xl transition-transform duration-300 ease-in-out motion-reduce:transition-none md:hidden ${
           mobileOpen ? "translate-x-0" : "-translate-x-[calc(100%+1.5rem)]"
         }`}
         // className={`fixed left-0 top-0 z-[60] flex h-[100dvh] max-h-[100dvh] w-[min(88vw,230px)] flex-col overflow-hidden rounded-r-3xl border-r border-stone-200 bg-[#FAF8F5]/95 shadow-2xl backdrop-blur-2xl transition-transform duration-300 ease-in-out motion-reduce:transition-none md:hidden ${
@@ -359,7 +364,7 @@ md:hidden"
 
             {!user && !loading && (
               <Link
-                href="/signup"
+                href={authHref("/signup")}
                 onClick={closeMenu}
                 tabIndex={mobileOpen ? 0 : -1}
                 className={mobileLinkClass("/signup")}
@@ -370,7 +375,7 @@ md:hidden"
 
             {!user && !loading && (
               <Link
-                href="/login"
+                href={authHref("/login")}
                 onClick={closeMenu}
                 tabIndex={mobileOpen ? 0 : -1}
                 className={mobileLinkClass("/login")}

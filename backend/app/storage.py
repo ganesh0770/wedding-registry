@@ -27,6 +27,17 @@ def generate_presigned_upload(key: str, content_type: str, expires_in: int = 600
     )
 
 
+def upload_public_object(key: str, content_type: str, body: bytes) -> None:
+    """Upload a public image from the API server, avoiding browser bucket CORS."""
+    get_s3_client().put_object(
+        Bucket=settings.R2_BUCKET_NAME,
+        Key=key,
+        Body=body,
+        ContentType=content_type,
+        CacheControl="public, max-age=31536000, immutable",
+    )
+
+
 def generate_presigned_download(key: str, expires_in: int = 3600) -> str:
     client = get_s3_client()
     return client.generate_presigned_url(

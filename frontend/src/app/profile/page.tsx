@@ -2,7 +2,7 @@
 import { ApiError, apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { ProfileActivity } from "@/lib/types";
-import { Gift, Heart, LogOut, Shield, Trash2, Undo2, Upload } from "lucide-react";
+import { Gift, Heart, LogOut, Plus, Shield, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -201,7 +201,26 @@ export default function ProfilePage() {
         <form onSubmit={saveProfile} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-4 sm:p-6">
           <h1 className="font-serif text-2xl text-stone-900">Your Profile</h1>
           <div className="flex items-center gap-3 rounded-xl bg-stone-50 p-3">
-            {avatarUrl ? <img src={avatarUrl} alt="Profile photo" className="h-12 w-12 rounded-full object-cover" /> : <div className="grid h-12 w-12 place-items-center rounded-full bg-rose-100 font-semibold text-rose-900">{fullName.slice(0, 1).toUpperCase() || "U"}</div>}
+            <input ref={avatarInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" className="sr-only" onChange={(event) => void handleAvatarSelect(event)} />
+            <button
+              type="button"
+              onClick={() => avatarInputRef.current?.click()}
+              disabled={avatarUploading}
+              aria-label={avatarUrl ? "Change profile photo" : "Add profile photo"}
+              title={avatarUrl ? "Change profile photo" : "Add profile photo"}
+              className="group relative h-16 w-16 shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700 focus-visible:ring-offset-2 disabled:opacity-70"
+            >
+              {avatarUrl ? (
+                <img src={avatarUrl} alt="" className="h-full w-full rounded-full object-cover" />
+              ) : (
+                <span className="grid h-full w-full place-items-center rounded-full bg-rose-100 text-xl font-semibold text-rose-900">
+                  {fullName.slice(0, 1).toUpperCase() || "U"}
+                </span>
+              )}
+              <span className="absolute bottom-0 right-0 grid h-6 w-6 place-items-center rounded-full border-2 border-white bg-stone-900 text-white shadow-sm">
+                {avatarUploading ? <span className="text-xs">…</span> : <Plus className="h-3.5 w-3.5" />}
+              </span>
+            </button>
             <div className="min-w-0"><p className="text-xs text-stone-500">Signed in as</p><p className="truncate text-sm font-medium text-stone-900">{user?.email || ""}</p></div>
           </div>
           {profileMsg && <p className="text-sm text-emerald-700">{profileMsg}</p>}
@@ -214,15 +233,6 @@ export default function ProfilePage() {
               onChange={(e) => setFullName(e.target.value)}
               className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm"
             />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold uppercase text-stone-700">Profile Photo</label>
-            <input ref={avatarInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" className="hidden" onChange={(event) => void handleAvatarSelect(event)} />
-            <button type="button" onClick={() => avatarInputRef.current?.click()} disabled={avatarUploading} className="mt-1 inline-flex items-center gap-2 rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-60">
-              <Upload className="h-4 w-4" /> {avatarUploading ? "Uploading…" : "Upload profile photo"}
-            </button>
-            <p className="mt-1 text-xs text-stone-500">PNG, JPG, WebP · up to 8 MB</p>
-            <input type="url" value={avatarUrl} onChange={(e) => setAvatarUrl(e.target.value)} placeholder="Or paste a public photo URL" className="mt-2 w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm" />
           </div>
           <div>
             <label className="block text-xs font-semibold uppercase text-stone-700">Mobile Number</label>
@@ -355,14 +365,20 @@ export default function ProfilePage() {
           <div className="mt-4 divide-y divide-stone-100">
             {activity?.claimed_gifts.map((g) => (
               <div key={g.id} className="flex items-start justify-between gap-3 py-3">
-                <div className="min-w-0">
-                  <p className="break-words font-medium text-stone-900">{g.title}</p>
-                  <p className="text-xs text-stone-500">
-                    For{" "}
-                    <Link href={`/w/${g.wedding_slug}`} className="underline">
-                      {g.wedding_couple_names}
-                    </Link>
-                  </p>
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-stone-100 text-rose-800">
+                    <Gift className="h-5 w-5" />
+                    {g.image_url && <img src={g.image_url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" onError={(event) => event.currentTarget.remove()} />}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="break-words font-medium text-stone-900">{g.title}</p>
+                    <p className="text-xs text-stone-500">
+                      For{" "}
+                      <Link href={`/w/${g.wedding_slug}`} className="underline">
+                        {g.wedding_couple_names}
+                      </Link>
+                    </p>
+                  </div>
                 </div>
                 <button
                   onClick={() => handleUnclaim(g.id)}

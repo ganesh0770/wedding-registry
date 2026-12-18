@@ -22,7 +22,6 @@ export default function ManageRegistryPage({ params }: { params: Promise<{ slug:
 
   // Local photo upload state
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -48,6 +47,7 @@ export default function ManageRegistryPage({ params }: { params: Promise<{ slug:
     if (!file) return;
 
     setUploadError(null);
+    setImageUrl("");
 
     if (!file.type.startsWith("image/")) {
       setUploadError("Please select an image file.");
@@ -62,7 +62,6 @@ export default function ManageRegistryPage({ params }: { params: Promise<{ slug:
     // Show local preview immediately
     if (photoPreview) URL.revokeObjectURL(photoPreview);
     setPhotoPreview(URL.createObjectURL(file));
-    setPhotoFile(file);
 
     // Upload to R2 immediately so imageUrl is ready for submit
     setUploading(true);
@@ -71,8 +70,7 @@ export default function ManageRegistryPage({ params }: { params: Promise<{ slug:
       setImageUrl(publicUrl);
     } catch (err) {
       console.error("Upload failed", err);
-      setUploadError("Upload failed. Please try again.");
-      setPhotoFile(null);
+      setUploadError(err instanceof Error ? err.message : "Upload failed. Please try again.");
       setImageUrl("");
     } finally {
       setUploading(false);
@@ -82,7 +80,6 @@ export default function ManageRegistryPage({ params }: { params: Promise<{ slug:
   const clearPhoto = () => {
     if (photoPreview) URL.revokeObjectURL(photoPreview);
     setPhotoPreview(null);
-    setPhotoFile(null);
     setImageUrl("");
     setUploadError(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -90,7 +87,7 @@ export default function ManageRegistryPage({ params }: { params: Promise<{ slug:
 
   const handleAddGift = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (uploading) return;
+    if (uploading || uploadError) return;
     await apiFetch(`/weddings/${slug}/gifts`, {
       method: "POST",
       body: JSON.stringify({
@@ -282,10 +279,10 @@ export default function ManageRegistryPage({ params }: { params: Promise<{ slug:
 
         <button
           type="submit"
-          disabled={uploading}
-          className="rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+          disabled={uploading || Boolean(uploadError)}
+          className="rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {uploading ? "Uploading photo…" : "Add Item"}
+          {uploading ? "Uploading photo…" : uploadError ? "Fix photo upload to continue" : "Add Item"}
         </button>
       </form>
 

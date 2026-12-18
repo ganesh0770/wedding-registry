@@ -2,6 +2,7 @@
 
 import { ApiError, apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { safeReturnPath } from "@/lib/navigation";
 import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -30,7 +31,7 @@ function LoginForm() {
         body: JSON.stringify({ email, password }),
       });
       await refreshUser();
-      router.push(nextPath);
+      router.push(safeReturnPath(nextPath));
       router.refresh();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Unable to sign in.");
@@ -95,7 +96,7 @@ function LoginForm() {
 
         <p className="mt-6 text-center text-sm text-stone-600">
           EverGift ? {" "}
-          <Link href="/signup" className="font-medium text-rose-800 hover:underline">
+          <Link href={nextPath !== "/dashboard" ? `/signup?next=${encodeURIComponent(nextPath)}` : "/signup"} className="font-medium text-rose-800 hover:underline">
             Create an account
           </Link>
         </p>

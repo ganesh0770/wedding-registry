@@ -1,8 +1,9 @@
+import asyncio
 import re
 import uuid
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile, status
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -22,9 +23,11 @@ from app.schemas import (
     WeddingSummaryDTO,
 )
 from app.security import hash_password, verify_password
-from app.storage import generate_presigned_upload, public_media_url
+from app.storage import generate_presigned_upload, public_media_url, upload_public_object
 
 router = APIRouter(prefix="/profile", tags=["profile"])
+PUBLIC_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"}
+MAX_AVATAR_SIZE = 8 * 1024 * 1024
 
 
 @router.post("/avatar/presign")
@@ -46,6 +49,32 @@ async def presign_profile_avatar(
     except Exception as error:
         raise AppError(status.HTTP_503_SERVICE_UNAVAILABLE, "STORAGE_UNAVAILABLE", "Could not prepare the public profile image upload.") from error
     return {"upload_url": upload_url, "key": key, "public_url": image_url, "expires_in": 600, "max_file_size": 8 * 1024 * 1024}
+
+
+@router.post("/avatar")
+async def upload_profile_avatar(
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+):
+    content_type = (file.content_type or "").lower()
+    if content_type not in PUBLIC_IMAGE_TYPES:
+        raise AppError(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_IMAGE", "Please upload a JPEG, PNG, WebP, GIF, or AVIF profile image.")
+    body = await file.read(MAX_AVATAR_SIZE + 1)
+    if len(body) > MAX_AVATAR_SIZE:
+        raise AppError(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "IMAGE_TOO_LARGE", "Profile photos must be 8 MB or smaller.")
+    if not body:
+        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "EMPTY_IMAGE", "Choose a profile photo to upload.")
+    if not all((settings.R2_ACCESS_KEY_ID, settings.R2_SECRET_ACCESS_KEY, settings.R2_BUCKET_NAME, settings.R2_PUBLIC_URL)):
+        raise AppError(status.HTTP_503_SERVICE_UNAVAILABLE, "STORAGE_NOT_CONFIGURED", "Public profile image storage is not configured.")
+
+    safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", (file.filename or "avatar").replace("\\", "/").rsplit("/", 1)[-1])[:100] or "avatar"
+    key = f"user-avatars/{user.id}/{uuid.uuid4()}_{safe_name}"
+    try:
+        await asyncio.to_thread(upload_public_object, key, content_type, body)
+        image_url = public_media_url(key)
+    except Exception as error:
+        raise AppError(status.HTTP_503_SERVICE_UNAVAILABLE, "STORAGE_UNAVAILABLE", "Could not upload the profile photo. Check the storage credentials and try again.") from error
+    return {"public_url": image_url}
 
 
 @router.get("", response_model=UserPublicDTO)

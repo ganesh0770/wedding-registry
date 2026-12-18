@@ -1,8 +1,9 @@
+import asyncio
 import re
 import uuid
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, File, Query, Request, UploadFile, status
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -14,9 +15,11 @@ from app.exceptions import AppError
 from app.limiter import limiter
 from app.models import GiftItem, User
 from app.schemas import GiftClaimRequest, GiftCreateRequest, GiftOwnerDTO, GiftPublicDTO, GiftUpdateRequest
-from app.storage import generate_presigned_upload, public_media_url
+from app.storage import generate_presigned_upload, public_media_url, upload_public_object
 
 router = APIRouter(tags=["gifts"])
+PUBLIC_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"}
+MAX_GIFT_IMAGE_SIZE = 10 * 1024 * 1024
 
 
 @router.post("/weddings/{slug}/gift-media/presign")
@@ -38,6 +41,32 @@ async def presign_registry_gift_image(
     except Exception as error:
         raise AppError(status.HTTP_503_SERVICE_UNAVAILABLE, "STORAGE_UNAVAILABLE", "Could not prepare the public gift image upload.") from error
     return {"upload_url": upload_url, "key": key, "public_url": image_url, "expires_in": 600, "max_file_size": 10 * 1024 * 1024}
+
+
+@router.post("/weddings/{slug}/gift-media")
+async def upload_registry_gift_image(
+    file: UploadFile = File(...),
+    wedding=Depends(require_wedding_owner),
+):
+    content_type = (file.content_type or "").lower()
+    if content_type not in PUBLIC_IMAGE_TYPES:
+        raise AppError(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_IMAGE", "Please upload a JPEG, PNG, WebP, GIF, or AVIF image.")
+    body = await file.read(MAX_GIFT_IMAGE_SIZE + 1)
+    if len(body) > MAX_GIFT_IMAGE_SIZE:
+        raise AppError(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "IMAGE_TOO_LARGE", "Gift images must be 10 MB or smaller.")
+    if not body:
+        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "EMPTY_IMAGE", "Choose an image file to upload.")
+    if not all((settings.R2_ACCESS_KEY_ID, settings.R2_SECRET_ACCESS_KEY, settings.R2_BUCKET_NAME, settings.R2_PUBLIC_URL)):
+        raise AppError(status.HTTP_503_SERVICE_UNAVAILABLE, "STORAGE_NOT_CONFIGURED", "Public gift image storage is not configured.")
+
+    safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", (file.filename or "gift-image").replace("\\", "/").rsplit("/", 1)[-1])[:100] or "gift-image"
+    key = f"registry-gifts/{wedding.id}/{uuid.uuid4()}_{safe_name}"
+    try:
+        await asyncio.to_thread(upload_public_object, key, content_type, body)
+        image_url = public_media_url(key)
+    except Exception as error:
+        raise AppError(status.HTTP_503_SERVICE_UNAVAILABLE, "STORAGE_UNAVAILABLE", "Could not upload the gift image. Check the storage credentials and try again.") from error
+    return {"public_url": image_url}
 
 
 @router.post("/weddings/{slug}/gifts", response_model=GiftOwnerDTO, status_code=status.HTTP_201_CREATED)

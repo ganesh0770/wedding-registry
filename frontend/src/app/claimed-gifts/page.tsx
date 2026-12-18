@@ -188,7 +188,13 @@ export default function ClaimedGiftsPage() {
             <div className="mt-4 divide-y divide-stone-100">
               {claimedGifts.map((gift) => (
                 <div key={gift.id} className="flex items-center justify-between gap-3 py-3">
-                  <div className="min-w-0"><p className="truncate text-sm font-semibold text-stone-900">{gift.title}</p><p className="text-xs text-stone-500">{gift.wedding_couple_names}</p></div>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-stone-100 text-rose-800">
+                      <Gift className="h-5 w-5" />
+                      {gift.image_url && <img src={gift.image_url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" onError={(event) => event.currentTarget.remove()} />}
+                    </div>
+                    <div className="min-w-0"><p className="truncate text-sm font-semibold text-stone-900">{gift.title}</p><p className="text-xs text-stone-500">{gift.wedding_couple_names}</p></div>
+                  </div>
                   <Link href={`/w/${gift.wedding_slug}`} className="shrink-0 rounded-lg border border-stone-300 px-3 py-2 text-xs font-medium text-stone-700 hover:bg-stone-50">View registry</Link>
                 </div>
               ))}

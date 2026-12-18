@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { z } from "zod";
 import { ApiError, apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { safeReturnPath } from "@/lib/navigation";
 
 const signupSchema = z.object({
   full_name: z.string().min(2, "Name must be at least 2 characters"),
@@ -14,8 +16,9 @@ const signupSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters"),
 });
 
-export default function SignupPage() {
+function SignupForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { refreshUser } = useAuth();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -41,7 +44,7 @@ export default function SignupPage() {
         body: JSON.stringify(parsed.data),
       });
       await refreshUser();
-      router.push("/dashboard");
+      router.push(safeReturnPath(new URLSearchParams(window.location.search).get("next")));
       router.refresh();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not create account.");
@@ -120,11 +123,19 @@ export default function SignupPage() {
 
         <p className="mt-6 text-center text-sm text-stone-600">
           Already have an account?{" "}
-          <Link href="/login" className="font-medium text-rose-800 hover:underline">
+          <Link href={searchParams.get("next") ? `/login?next=${encodeURIComponent(searchParams.get("next")!)}` : "/login"} className="font-medium text-rose-800 hover:underline">
             Sign in
           </Link>
         </p>
       </div>
     </div>
+  );
+}
+
+export default function SignupPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-sm text-stone-500">Loading sign-up form…</div>}>
+      <SignupForm />
+    </Suspense>
   );
 }

@@ -101,6 +101,22 @@ export default function PublicRegistryPage({ params }: { params: Promise<{ slug:
           )}
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            {!wedding.is_owner && (
+              <>
+                <Link
+                  href={`/login?next=${encodeURIComponent(`/w/${slug}`)}`}
+                  className="inline-flex items-center gap-2 rounded-full border border-rose-300 bg-white px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-rose-900 hover:bg-rose-50"
+                >
+                  Sign in to track your gifts
+                </Link>
+                <Link
+                  href={`/signup?next=${encodeURIComponent(`/w/${slug}`)}`}
+                  className="text-xs font-medium text-stone-600 underline underline-offset-4 hover:text-stone-900"
+                >
+                  Create an account
+                </Link>
+              </>
+            )}
             <button
               onClick={() => setQrOpen(true)}
               className="inline-flex items-center gap-2 rounded-full border border-stone-300 bg-white px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-stone-800 hover:bg-stone-100"
@@ -172,12 +188,18 @@ export default function PublicRegistryPage({ params }: { params: Promise<{ slug:
               }`}
             >
               <div className="relative aspect-[4/3] w-full bg-stone-100">
-                {gift.image_url ? (
-                  <img src={gift.image_url} alt={gift.title} className="h-full w-full object-cover" />
-                ) : (
-                  <div className="flex h-full items-center justify-center font-serif text-lg italic text-stone-400">
-                    {gift.category}
-                  </div>
+                <div className="flex h-full items-center justify-center font-serif text-lg italic text-stone-400">
+                  {gift.category}
+                </div>
+                {gift.image_url && (
+                  <img
+                    src={gift.image_url}
+                    alt={gift.title}
+                    loading="lazy"
+                    decoding="async"
+                    className="absolute inset-0 h-full w-full object-cover"
+                    onError={(event) => event.currentTarget.remove()}
+                  />
                 )}
                 {gift.price_hint && (
                   <span className="absolute bottom-3 left-3 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-stone-900 shadow-xs">
