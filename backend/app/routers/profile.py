@@ -7,6 +7,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.exceptions import AppError
@@ -21,12 +22,9 @@ from app.schemas import (
     WeddingSummaryDTO,
 )
 from app.security import hash_password, verify_password
-from app.config import settings
 from app.storage import generate_presigned_upload, public_media_url
 
 router = APIRouter(prefix="/profile", tags=["profile"])
-
-
 
 
 @router.post("/avatar/presign")

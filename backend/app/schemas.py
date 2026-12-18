@@ -189,7 +189,9 @@ class ClaimedGiftSummaryDTO(GiftPublicDTO):
 class WeddingCreateRequest(StrictBase):
     slug: str = Field(min_length=3, max_length=120)
     couple_names: str = Field(min_length=3, max_length=180)
-    event_type: Literal["wedding", "reception", "birthday", "engagement", "anniversary", "baby_shower", "housewarming", "graduation", "other"] = "wedding"
+    event_type: Literal["wedding", "reception", "birthday", "engagement", "anniversary", "baby_shower", "housewarming", "graduation", "other"] = (
+        "wedding"
+    )
     custom_event_name: str | None = Field(default=None, max_length=80)
     wedding_date: date | None = None
     venue_note: str | None = Field(default=None, max_length=255)
@@ -215,7 +217,9 @@ class WeddingCreateRequest(StrictBase):
 
 class WeddingUpdateRequest(StrictBase):
     couple_names: str | None = Field(default=None, min_length=3, max_length=180)
-    event_type: Literal["wedding", "reception", "birthday", "engagement", "anniversary", "baby_shower", "housewarming", "graduation", "other"] | None = None
+    event_type: (
+        Literal["wedding", "reception", "birthday", "engagement", "anniversary", "baby_shower", "housewarming", "graduation", "other"] | None
+    ) = None
     custom_event_name: str | None = Field(default=None, max_length=80)
     wedding_date: date | None = None
     venue_note: str | None = Field(default=None, max_length=255)

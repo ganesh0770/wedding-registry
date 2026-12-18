@@ -7,18 +7,16 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user, get_optional_user, require_wedding_owner
 from app.exceptions import AppError
 from app.limiter import limiter
-from app.config import settings
-from app.storage import generate_presigned_upload, public_media_url
 from app.models import GiftItem, User
 from app.schemas import GiftClaimRequest, GiftCreateRequest, GiftOwnerDTO, GiftPublicDTO, GiftUpdateRequest
+from app.storage import generate_presigned_upload, public_media_url
 
 router = APIRouter(tags=["gifts"])
-
-
 
 
 @router.post("/weddings/{slug}/gift-media/presign")
