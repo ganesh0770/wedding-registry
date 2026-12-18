@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import quote, urlparse
 
 import httpx
-from fastapi import APIRouter, Depends, File, Query, Request, UploadFile, WebSocket, WebSocketDisconnect, status
+from fastapi import APIRouter, Depends, File, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from pydantic import ValidationError
 from slowapi.util import get_remote_address
@@ -33,10 +33,10 @@ from app.models import (
     MessageHidden,
     MessageReaction,
     MessageReceipt,
+    Status,
     User,
     WeddingEvent,
     WorkspaceGuestAccess,
-    Status,
 )
 from app.push_notifications import send_push_to_user
 from app.schemas import (
