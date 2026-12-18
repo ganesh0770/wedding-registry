@@ -131,7 +131,6 @@ def decode_impersonation_token(
 
 
 def set_auth_cookies(response: Response, access_token: str, refresh_token: str) -> None:
-
     secure = settings.COOKIE_SECURE
     same_site = "none" if secure else "lax"
 
@@ -160,7 +159,6 @@ def set_auth_cookies(response: Response, access_token: str, refresh_token: str) 
 
 
 def clear_auth_cookies(response: Response) -> None:
-
     secure = settings.COOKIE_SECURE
     same_site = "none" if secure else "lax"
 
