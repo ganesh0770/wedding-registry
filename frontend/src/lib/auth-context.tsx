@@ -3,7 +3,17 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { apiFetch } from "./api";
 import { User } from "./types";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
+import { apiFetch, logoutRequest } from "./api";
+import { User } from "./types";
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
@@ -29,30 +39,54 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [consentRequests, setConsentRequests] = useState<ImpersonationConsentRequest[]>([]);
   const [supportError, setSupportError] = useState<string | null>(null);
-
+  const authRequestVersion = useRef(0);
   const refreshUser = useCallback(async () => {
-    try {
-      const me = await apiFetch<User>("/auth/me");
-      setUser(me);
-      if (!me.is_impersonating && !me.is_workspace_guest) {
-        try {
-          const requests = await apiFetch<ImpersonationConsentRequest[]>("/impersonation/requests");
-          setConsentRequests(requests);
-          setSupportError(null);
-        } catch (error) {
-          setConsentRequests([]);
-          setSupportError(error instanceof Error ? error.message : "Could not load support consent requests.");
-        }
-      } else {
+  const requestVersion = ++authRequestVersion.current;
+
+  try {
+    const me = await apiFetch<User>("/auth/me");
+
+    if (requestVersion !== authRequestVersion.current) return;
+
+    setUser(me);
+
+    if (!me.is_impersonating && !me.is_workspace_guest) {
+      try {
+        const requests = await apiFetch<ImpersonationConsentRequest[]>(
+          "/impersonation/requests"
+        );
+
+        if (requestVersion !== authRequestVersion.current) return;
+
+        setConsentRequests(requests);
+        setSupportError(null);
+      } catch (error) {
+        if (requestVersion !== authRequestVersion.current) return;
+
         setConsentRequests([]);
+
+        setSupportError(
+          error instanceof Error
+            ? error.message
+            : "Could not load support consent requests."
+        );
       }
-    } catch {
-      setUser(null);
+    } else {
       setConsentRequests([]);
-    } finally {
+      setSupportError(null);
+    }
+  } catch {
+    if (requestVersion !== authRequestVersion.current) return;
+
+    setUser(null);
+    setConsentRequests([]);
+    setSupportError(null);
+  } finally {
+    if (requestVersion === authRequestVersion.current) {
       setLoading(false);
     }
-  }, []);
+  }
+}, []);
 
   const respondToSupportRequest = async (id: string, decision: "consented" | "declined") => {
     setSupportError(null);
@@ -82,8 +116,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refreshUser]);
 
   const logout = useCallback(async () => {
-    await apiFetch("/auth/logout", { method: "POST" }).catch(() => {});
+    // Prevent an older authentication request from restoring the user.
+    authRequestVersion.current += 1;
+
+    // First revoke the server-side session.
+    await logoutRequest();
+
+    // Then clear the frontend authentication state.
     setUser(null);
+    setConsentRequests([]);
+    setSupportError(null);
+    setLoading(false);
   }, []);
 
   return (

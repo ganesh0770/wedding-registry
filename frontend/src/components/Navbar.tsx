@@ -69,9 +69,22 @@ export function Navbar() {
 
   const handleLogout = async () => {
     closeMenu();
-    await logout();
-    router.push("/");
-    router.refresh();
+
+    try {
+      await logout();
+
+      router.replace("/");
+      router.refresh();
+
+    } catch (error) {
+      console.error("Logout failed:", error);
+
+      window.alert(
+        error instanceof Error
+          ? error.message
+          : "Could not sign out. Please try again."
+      );
+    }
   };
 
   const isActive = (href: string) =>

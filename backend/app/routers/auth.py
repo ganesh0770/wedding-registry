@@ -122,23 +122,53 @@ async def refresh_session(
     return user
 
 
+# @router.post("/logout")
+# async def logout(
+#     request: Request,
+#     response: Response,
+#     db: AsyncSession = Depends(get_db),
+# ):
+#     raw_refresh = request.cookies.get(REFRESH_COOKIE_NAME)
+#     if raw_refresh:
+#         token_hash = hash_refresh_token(raw_refresh)
+#         await db.execute(
+#             update(UserSession)
+#             .where(UserSession.refresh_token_hash == token_hash, UserSession.revoked_at.is_(None))
+#             .values(revoked_at=datetime.now(UTC))
+#         )
+#         await db.commit()
+
+#     clear_auth_cookies(response)
+#     return {"status": "logged_out"}
+
+
 @router.post("/logout")
 async def logout(
     request: Request,
     response: Response,
     db: AsyncSession = Depends(get_db),
 ):
+    # Read refresh token from browser cookie.
     raw_refresh = request.cookies.get(REFRESH_COOKIE_NAME)
+
+    # Revoke the current database session.
     if raw_refresh:
         token_hash = hash_refresh_token(raw_refresh)
+
         await db.execute(
             update(UserSession)
             .where(UserSession.refresh_token_hash == token_hash, UserSession.revoked_at.is_(None))
             .values(revoked_at=datetime.now(UTC))
         )
+
         await db.commit()
 
+    # Remove authentication cookies.
     clear_auth_cookies(response)
+
+    # Prevent caching of logout response.
+    response.headers["Cache-Control"] = "no-store"
+
     return {"status": "logged_out"}
 
 

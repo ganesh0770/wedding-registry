@@ -12,12 +12,30 @@ export class ApiError extends Error {
 }
 
 let refreshPromise: Promise<boolean> | null = null;
+let logoutInProgress = false;
 
+// async function attemptTokenRefresh(): Promise<boolean> {
+//   if (!refreshPromise) {
+//     refreshPromise = fetch(`${API_BASE}/auth/refresh`, {
+//       method: "POST",
+//       credentials: "include",
+//     })
+//       .then((res) => res.ok)
+//       .catch(() => false)
+//       .finally(() => {
+//         refreshPromise = null;
+//       });
+//   }
+//   return refreshPromise;
+// }
 async function attemptTokenRefresh(): Promise<boolean> {
+  if (logoutInProgress) return false;
+
   if (!refreshPromise) {
     refreshPromise = fetch(`${API_BASE}/auth/refresh`, {
       method: "POST",
       credentials: "include",
+      cache: "no-store",
     })
       .then((res) => res.ok)
       .catch(() => false)
@@ -25,6 +43,7 @@ async function attemptTokenRefresh(): Promise<boolean> {
         refreshPromise = null;
       });
   }
+
   return refreshPromise;
 }
 
@@ -44,13 +63,14 @@ export async function apiFetch<T>(
     credentials: "include",
   });
 
-  if (
-    response.status === 401 &&
-    retryOn401 &&
-    !path.startsWith("/auth/login") &&
-    !path.startsWith("/auth/signup") &&
-    !path.startsWith("/auth/refresh")
-  ) {
+if (
+  response.status === 401 &&
+  retryOn401 &&
+  !path.startsWith("/auth/login") &&
+  !path.startsWith("/auth/signup") &&
+  !path.startsWith("/auth/refresh") &&
+  !path.startsWith("/auth/logout")
+) {
     const refreshed = await attemptTokenRefresh();
     if (refreshed) {
       return apiFetch<T>(path, options, false);
@@ -70,4 +90,35 @@ export async function apiFetch<T>(
   }
 
   return data as T;
+}
+export async function logoutRequest(): Promise<void> {
+  logoutInProgress = true;
+
+  try {
+    // Wait for any ongoing token refresh.
+    const pendingRefresh = refreshPromise;
+
+    if (pendingRefresh) {
+      await pendingRefresh;
+    }
+
+    // Send logout directly without automatic refresh retry.
+    const response = await fetch(`${API_BASE}/auth/logout`, {
+      method: "POST",
+      credentials: "include",
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      const data = await response.json().catch(() => null);
+
+      throw new ApiError(
+        response.status,
+        data?.error?.code || `HTTP_${response.status}`,
+        data?.error?.message || "Could not sign out. Please try again."
+      );
+    }
+  } finally {
+    logoutInProgress = false;
+  }
 }

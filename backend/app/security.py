@@ -100,15 +100,48 @@ def decode_impersonation_token(
         return None
 
 
+# def set_auth_cookies(response: Response, access_token: str, refresh_token: str) -> None:
+#     cookie_kwargs = {
+#         "httponly": True,
+#         # "samesite": "lax",
+#         # "secure": settings.COOKIE_SECURE,
+#         "samesite": "none",  # <--- MUST BE "none" (not "lax")
+#         "secure": True,
+#         "domain": settings.COOKIE_DOMAIN or None,
+#     }
+#     response.set_cookie(
+#         key=ACCESS_COOKIE_NAME,
+#         value=access_token,
+#         max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+#         path="/",
+#         **cookie_kwargs,
+#     )
+#     response.set_cookie(
+#         key=REFRESH_COOKIE_NAME,
+#         value=refresh_token,
+#         max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400,
+#         path="/api/v1/auth",  # Note: if your frontend needs to read this, path must be "/"
+#         **cookie_kwargs,
+#     )
+
+
+# def clear_auth_cookies(response: Response) -> None:
+#     response.delete_cookie(key=ACCESS_COOKIE_NAME, path="/", domain=settings.COOKIE_DOMAIN or None)
+#     response.delete_cookie(key=REFRESH_COOKIE_NAME, path="/api/v1/auth", domain=settings.COOKIE_DOMAIN or None)
+
+
 def set_auth_cookies(response: Response, access_token: str, refresh_token: str) -> None:
+
+    secure = settings.COOKIE_SECURE
+    same_site = "none" if secure else "lax"
+
     cookie_kwargs = {
         "httponly": True,
-        # "samesite": "lax",
-        # "secure": settings.COOKIE_SECURE,
-        "samesite": "none",  # <--- MUST BE "none" (not "lax")
-        "secure": True,
+        "samesite": same_site,
+        "secure": secure,
         "domain": settings.COOKIE_DOMAIN or None,
     }
+
     response.set_cookie(
         key=ACCESS_COOKIE_NAME,
         value=access_token,
@@ -116,15 +149,45 @@ def set_auth_cookies(response: Response, access_token: str, refresh_token: str) 
         path="/",
         **cookie_kwargs,
     )
+
     response.set_cookie(
         key=REFRESH_COOKIE_NAME,
         value=refresh_token,
         max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400,
-        path="/api/v1/auth",  # Note: if your frontend needs to read this, path must be "/"
+        path="/api/v1/auth",
         **cookie_kwargs,
     )
 
 
 def clear_auth_cookies(response: Response) -> None:
-    response.delete_cookie(key=ACCESS_COOKIE_NAME, path="/", domain=settings.COOKIE_DOMAIN or None)
-    response.delete_cookie(key=REFRESH_COOKIE_NAME, path="/api/v1/auth", domain=settings.COOKIE_DOMAIN or None)
+
+    secure = settings.COOKIE_SECURE
+    same_site = "none" if secure else "lax"
+
+    cookie_kwargs = {
+        "domain": settings.COOKIE_DOMAIN or None,
+        "secure": secure,
+        "httponly": True,
+        "samesite": same_site,
+    }
+
+    # Delete access token.
+    response.delete_cookie(
+        key=ACCESS_COOKIE_NAME,
+        path="/",
+        **cookie_kwargs,
+    )
+
+    # Delete refresh token using the same path.
+    response.delete_cookie(
+        key=REFRESH_COOKIE_NAME,
+        path="/api/v1/auth",
+        **cookie_kwargs,
+    )
+
+    # Delete impersonation token.
+    response.delete_cookie(
+        key=IMPERSONATION_COOKIE_NAME,
+        path="/",
+        **cookie_kwargs,
+    )
