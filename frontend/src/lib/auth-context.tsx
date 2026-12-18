@@ -1,7 +1,5 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { apiFetch } from "./api";
 import { User } from "./types";
 import React, {
   createContext,
