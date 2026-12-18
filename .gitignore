@@ -1,0 +1,110 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Node
+.node_modules/
+.next/
+out/
+
+# Env — NEVER commit these
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+
+# DB / data
+*.sqlite3
+.postgres_data/
+
+
+# ─── Dependencies ─────────────────────────────────────────────
+node_modules/
+.pnp
+.pnp.*
+.pnpm-store/
+backend/.venv/
+backend/venv/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+pip-log.txt
+pip-delete-this-directory.txt
+
+# ─── Build output ─────────────────────────────────────────────
+# Next.js
+frontend/.next/
+frontend/out/
+frontend/build/
+frontend/.vercel/
+frontend/next-env.d.ts
+frontend/src/middleware.ts
+# Python
+backend/dist/
+backend/build/
+*.so
+*.pyd
+
+# ─── Environment / secrets ────────────────────────────────────
+.env
+.env.*
+!.env.example
+*.local
+backend/.env
+frontend/.env
+frontend/.env.local
+frontend/.env.*.local
+
+# ─── Testing / coverage ───────────────────────────────────────
+coverage/
+.coverage
+.coverage.*
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nyc_output/
+
+# ─── Logs ─────────────────────────────────────────────────────
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+logs/
+
+# ─── OS / editor junk ─────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# ─── Docker / local data ──────────────────────────────────────
+*.pid
+*.seed
+*.pid.lock
+docker-data/
+pgdata/
+postgres-data/
+
+# ─── Misc ─────────────────────────────────────────────────────
+.eslintcache
+.cache/
+.turbo/
+dist/
+tmp/
+temp/

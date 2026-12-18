@@ -1,0 +1,21 @@
+[
+    {
+        "corsRuleName": "allow-app-uploads",
+        "allowedOrigins": [
+            "http://localhost:3000",
+            "https://wedding-registry-kohl-one.vercel.app"
+        ],
+        "allowedOperations": [
+            "s3_put",
+            "s3_get",
+            "s3_head"
+        ],
+        "allowedHeaders": [
+            "*"
+        ],
+        "exposeHeaders": [
+            "ETag"
+        ],
+        "maxAgeSeconds": 3600
+    }
+]

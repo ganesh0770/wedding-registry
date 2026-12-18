@@ -1,0 +1,47 @@
+from urllib.parse import quote
+
+import boto3
+from botocore.config import Config
+
+from app.config import settings
+
+
+def get_s3_client():
+    """Create the S3-compatible client used for private and public uploads."""
+    return boto3.client(
+        "s3",
+        endpoint_url=f"https://s3.{settings.R2_REGION}.backblazeb2.com",
+        region_name=settings.R2_REGION,
+        aws_access_key_id=settings.R2_ACCESS_KEY_ID,
+        aws_secret_access_key=settings.R2_SECRET_ACCESS_KEY,
+        config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+    )
+
+
+def generate_presigned_upload(key: str, content_type: str, expires_in: int = 600) -> str:
+    client = get_s3_client()
+    return client.generate_presigned_url(
+        "put_object",
+        Params={"Bucket": settings.R2_BUCKET_NAME, "Key": key, "ContentType": content_type},
+        ExpiresIn=expires_in,
+    )
+
+
+def generate_presigned_download(key: str, expires_in: int = 3600) -> str:
+    client = get_s3_client()
+    return client.generate_presigned_url(
+        "get_object",
+        Params={"Bucket": settings.R2_BUCKET_NAME, "Key": key},
+        ExpiresIn=expires_in,
+    )
+
+
+def public_media_url(key: str) -> str:
+    """Build a stable URL for an object in a publicly readable media bucket."""
+    if not settings.R2_PUBLIC_URL or not settings.R2_BUCKET_NAME:
+        raise RuntimeError("Public media URL is not configured.")
+    base_url = settings.R2_PUBLIC_URL.rstrip("/")
+    # Backblaze's S3-compatible public URL includes the bucket in the path.
+    if "backblazeb2.com" in base_url and not base_url.endswith(f"/{settings.R2_BUCKET_NAME}"):
+        base_url = f"{base_url}/{settings.R2_BUCKET_NAME}"
+    return f"{base_url}/{quote(key, safe='/')}"
