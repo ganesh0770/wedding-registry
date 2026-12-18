@@ -2,7 +2,7 @@ import pytest
 
 from app.config import settings
 from app.exceptions import AppError
-from app.routers.chat import _safe_filename, presign_chat_media
+from app.routers.chat import _safe_filename, presign_media_upload
 
 
 @pytest.mark.asyncio
@@ -13,7 +13,7 @@ async def test_media_presign_reports_missing_storage(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(settings, "R2_BUCKET_NAME", "")
 
     with pytest.raises(AppError) as error:
-        await presign_chat_media("photo.png", "image/png", None)
+        await presign_media_upload("photo.png", "image/png", None)
 
     assert error.value.status_code == 503
     assert error.value.code == "STORAGE_NOT_CONFIGURED"
