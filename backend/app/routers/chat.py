@@ -1117,7 +1117,10 @@ async def presign_chat_media(
     content_type: str = Query(min_length=1, max_length=128),
     user: User = Depends(get_current_user),
 ):
-    if not _storage_is_configured():
+    # This legacy presign endpoint is only valid for R2 uploads. Local
+    # development uploads use /media/upload and must not make presigning
+    # appear configured when R2 credentials are absent.
+    if not r2_private_storage_configured():
         raise AppError(503, "STORAGE_NOT_CONFIGURED", "Chat file storage is not configured.")
     if not re.fullmatch(r"[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+", content_type):
         raise AppError(422, "INVALID_CONTENT_TYPE", "A valid media content type is required.")
